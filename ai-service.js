@@ -141,7 +141,11 @@ function normalizeLlmResult(parsed, fallbackLangCode, providerLabel, model) {
 
 async function analyzeWithGemini(payload, settings) {
   const model = settings.model || PROVIDER_DEFAULTS.gemini.defaultModel;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey)}`;
+  const isExpressKey = settings.apiKey.startsWith("AQ.");
+  const baseUrl = isExpressKey
+    ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const url = `${baseUrl}?key=${encodeURIComponent(settings.apiKey)}`;
   const data = await fetchJsonWithTimeout(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
