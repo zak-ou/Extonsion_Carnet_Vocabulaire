@@ -701,3 +701,20 @@ dialog form {
 .review-done-actions {
   margin-top: 10px;
 }
+
+.export-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-muted);
+}
+
+.export-bar[hidden] {
+  display: none;
+}
+
+.export-bar button {
+  flex: 1;
+  font-size: 12px;
+}

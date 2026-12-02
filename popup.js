@@ -20,6 +20,9 @@ const cardList = listPanel.querySelector(".cards");
 const searchInput = document.querySelector("#search");
 const languageFilter = document.querySelector("#language-filter");
 const statusFilter = document.querySelector("#status-filter");
+const exportBar = document.querySelector("#export-bar");
+const exportCsvButton = document.querySelector("#export-csv");
+const exportJsonButton = document.querySelector("#export-json");
 const dueCountBadge = document.querySelector('[data-count="due"]');
 const totalCountBadge = document.querySelector('[data-count="total"]');
 const deleteDialog = document.querySelector("#delete-dialog");
@@ -41,6 +44,8 @@ for (const button of viewButtons) {
 searchInput.addEventListener("input", renderList);
 languageFilter.addEventListener("change", renderList);
 statusFilter.addEventListener("change", renderList);
+exportCsvButton.addEventListener("click", exportCsv);
+exportJsonButton.addEventListener("click", exportJson);
 
 toggleFormButton.addEventListener("click", () => {
   if (form.hidden) {
@@ -200,6 +205,7 @@ function renderList() {
 
   cardList.replaceChildren(...entries.map(createWordElement));
   cardList.hidden = entries.length === 0;
+  exportBar.hidden = words.size === 0;
   const noResults = query || language || status
     ? "Aucun mot ne correspond aux filtres."
     : "Aucun mot enregistré.";
@@ -531,6 +537,47 @@ async function loadWords() {
     listMessage = "Impossible de charger le carnet.";
   }
   renderAll();
+}
+
+function downloadFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function escapeCsvCell(value) {
+  const str = String(value ?? "");
+  return `"${str.replace(/"/g, '""')}"`;
+}
+
+function exportCsv() {
+  if (words.size === 0) return;
+  const rows = [
+    ["Mot", "Traduction", "Phrase de contexte", "Langue", "Lien"].map(escapeCsvCell).join(",")
+  ];
+  const entries = [...words.values()].sort((a, b) => b.createdAt - a.createdAt);
+  for (const entry of entries) {
+    rows.push([
+      entry.word,
+      entry.translation,
+      entry.sentence,
+      entry.language,
+      entry.link
+    ].map(escapeCsvCell).join(","));
+  }
+  downloadFile("vocabulaire-contexte.csv", `\uFEFF${rows.join("\r\n")}`, "text/csv;charset=utf-8");
+  feedback.textContent = "Export CSV téléchargé.";
+}
+
+function exportJson() {
+  if (words.size === 0) return;
+  const entries = [...words.values()].sort((a, b) => b.createdAt - a.createdAt);
+  downloadFile("vocabulaire-contexte.json", JSON.stringify(entries, null, 2), "application/json;charset=utf-8");
+  feedback.textContent = "Export JSON téléchargé.";
 }
 
 loadWords();
