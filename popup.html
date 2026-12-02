@@ -84,5 +84,14 @@
       <ul class="cards" aria-label="Mots enregistrés" hidden></ul>
     </section>
   </main>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-message">
+    <h2 id="delete-title">Supprimer ce mot ?</h2>
+    <p id="delete-message"></p>
+    <form method="dialog">
+      <button value="cancel" autofocus>Annuler</button>
+      <button value="delete" class="btn-danger">Supprimer</button>
+    </form>
+  </dialog>
 </body>
 </html>
