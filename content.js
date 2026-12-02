@@ -5,13 +5,24 @@
   const HOST_ID = "vocab-context-selection-host";
   const BLOCK_SELECTOR = "p, li, blockquote, td, th, dd, dt, h1, h2, h3, h4, h5, h6, figcaption, pre, article, section, div";
   let host = null;
-  let bar = null;
-  let saveButton = null;
-  let saveLabel = null;
-  let translateToggle = null;
-  let translationInput = null;
+  let container = null;
+  let compactBar = null;
+  let analyzeButton = null;
+  let analyzeLabel = null;
+  let directButton = null;
+  let directLabel = null;
+  let previewCard = null;
+  let previewWord = null;
+  let previewBadge = null;
+  let previewWarning = null;
+  let previewLang = null;
+  let previewTranslation = null;
+  let previewNote = null;
+  let previewSentence = null;
+  let previewSaveButton = null;
   let currentCapture = null;
   let isBusy = false;
+  let isPreviewOpen = false;
   let showTimer = null;
   let hideTimer = null;
 
@@ -26,10 +37,23 @@
     const style = document.createElement("style");
     style.textContent = `
       :host { all: initial; }
-      .bar {
+      * { box-sizing: border-box; }
+      .wrap {
         position: fixed;
         top: 0;
         left: 0;
+        font: 500 12.5px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+        color: #1f2328;
+        pointer-events: auto;
+        opacity: 0;
+        transform: translateY(4px) scale(0.98);
+        transition: opacity 100ms ease, transform 100ms ease;
+      }
+      .wrap.visible {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      .bar {
         display: inline-flex;
         align-items: center;
         gap: 4px;
@@ -38,180 +62,367 @@
         border-radius: 8px;
         background: #ffffff;
         box-shadow: 0 8px 24px rgba(140, 149, 159, 0.25), 0 1px 0 rgba(31, 35, 40, 0.06);
-        font: 500 12.5px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-        pointer-events: auto;
         user-select: none;
-        opacity: 0;
-        transform: translateY(4px) scale(0.97);
-        transition: opacity 100ms ease, transform 100ms ease;
       }
-      .bar.visible {
-        opacity: 1;
-        transform: translateY(0) scale(1);
+      .preview {
+        width: 310px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid #d1d9e0;
+        border-radius: 10px;
+        background: #ffffff;
+        box-shadow: 0 10px 28px rgba(140, 149, 159, 0.3), 0 1px 0 rgba(31, 35, 40, 0.06);
       }
-      button {
-        display: inline-flex;
+      .bar[hidden],
+      .preview[hidden],
+      .warning[hidden],
+      .sentence-box[hidden] {
+        display: none;
+      }
+      .preview-head {
+        display: flex;
         align-items: center;
-        gap: 5px;
-        padding: 4px 10px;
-        border: 1px solid rgba(31, 35, 40, 0.15);
-        border-radius: 6px;
-        font: inherit;
+        justify-content: space-between;
+        gap: 6px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid rgba(209, 217, 224, 0.7);
+      }
+      .preview-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .preview-word {
+        margin: 0;
+        font-size: 13.5px;
         font-weight: 600;
-        cursor: pointer;
-        transition: background-color 80ms ease;
-      }
-      .btn-save {
-        background: #1f883d;
-        color: #ffffff;
-      }
-      .btn-save:hover:not(:disabled) {
-        background: #1a7f37;
-      }
-      .btn-save.saved {
-        background: #1a7f37;
-      }
-      .btn-save.error {
-        background: #cf222e;
-      }
-      .btn-translate {
-        padding: 4px 8px;
-        border-color: #d1d9e0;
-        background: #f6f8fa;
         color: #1f2328;
-        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .btn-translate:hover:not(:disabled) {
+      .provider-badge {
+        flex-shrink: 0;
+        padding: 0 6px;
+        border: 1px solid rgba(84, 174, 255, 0.4);
+        border-radius: 2em;
+        background: #ddf4ff;
+        color: #0969da;
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 16px;
+      }
+      .btn-close {
+        padding: 1px 6px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        color: #59636e;
+        font-size: 14px;
+        line-height: 18px;
+        cursor: pointer;
+      }
+      .btn-close:hover {
         background: #eff2f5;
+        color: #1f2328;
       }
-      .input-translation {
-        width: 170px;
+      .warning {
+        margin: 0;
+        padding: 5px 8px;
+        border: 1px solid rgba(212, 167, 44, 0.4);
+        border-radius: 6px;
+        background: #fff8c5;
+        color: #9a6700;
+        font-size: 11px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr);
+        gap: 6px;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+      label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #59636e;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
         padding: 4px 8px;
         border: 1px solid #d1d9e0;
         border-radius: 6px;
         background: #ffffff;
         color: #1f2328;
-        font: inherit;
+        font: 400 12.5px/18px inherit;
         outline: none;
       }
-      .input-translation:focus {
+      textarea {
+        resize: vertical;
+        min-height: 44px;
+      }
+      input:focus,
+      select:focus,
+      textarea:focus {
         border-color: #0969da;
         box-shadow: inset 0 0 0 1px #0969da;
       }
-      .input-translation[hidden],
-      .btn-translate[hidden] {
-        display: none;
+      .sentence-box {
+        margin: 0;
+        padding: 5px 8px;
+        border-left: 3px solid #d1d9e0;
+        border-radius: 0 6px 6px 0;
+        background: #f6f8fa;
+        color: #59636e;
+        font-size: 11.5px;
+        line-height: 1.4;
+        max-height: 54px;
+        overflow: hidden;
       }
-      button:disabled {
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 6px;
+        padding-top: 2px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border: 1px solid #d1d9e0;
+        border-radius: 6px;
+        background: #f6f8fa;
+        color: #1f2328;
+        font: 500 12px/18px inherit;
+        cursor: pointer;
+        transition: background-color 80ms ease;
+      }
+      .btn:hover:not(:disabled) {
+        background: #eff2f5;
+      }
+      .btn-primary {
+        border-color: rgba(31, 35, 40, 0.15);
+        background: #1f883d;
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .btn-primary:hover:not(:disabled) {
+        background: #1a7f37;
+      }
+      .btn-primary.saved {
+        background: #1a7f37;
+      }
+      .btn-primary.error {
+        background: #cf222e;
+      }
+      .btn:disabled {
+        opacity: 0.7;
         cursor: default;
       }
-      svg {
-        width: 13px;
-        height: 13px;
-        flex-shrink: 0;
-      }
       @media (prefers-color-scheme: dark) {
-        .bar {
+        .wrap { color: #e6edf3; }
+        .bar,
+        .preview {
           border-color: #30363d;
           background: #161b22;
-          box-shadow: 0 8px 24px #010409, 0 1px 3px rgba(0, 0, 0, 0.4);
+          box-shadow: 0 10px 28px #010409, 0 1px 3px rgba(0, 0, 0, 0.45);
         }
-        .btn-save {
-          border-color: rgba(240, 246, 252, 0.15);
-          background: #238636;
+        .preview-head {
+          border-bottom-color: rgba(48, 54, 61, 0.8);
         }
-        .btn-save:hover:not(:disabled),
-        .btn-save.saved {
-          background: #2ea043;
+        .preview-word { color: #e6edf3; }
+        .provider-badge {
+          border-color: rgba(56, 139, 253, 0.4);
+          background: rgba(56, 139, 253, 0.15);
+          color: #58a6ff;
         }
-        .btn-save.error {
-          background: #da3633;
+        .btn-close { color: #8b949e; }
+        .btn-close:hover { background: #21262d; color: #e6edf3; }
+        .warning {
+          border-color: rgba(187, 128, 9, 0.4);
+          background: rgba(187, 128, 9, 0.15);
+          color: #d29922;
         }
-        .btn-translate {
-          border-color: #30363d;
-          background: #21262d;
-          color: #e6edf3;
-        }
-        .btn-translate:hover:not(:disabled) {
-          background: #30363d;
-        }
-        .input-translation {
+        label { color: #8b949e; }
+        input,
+        select,
+        textarea {
           border-color: #30363d;
           background: #0d1117;
           color: #e6edf3;
         }
-        .input-translation:focus {
+        input:focus,
+        select:focus,
+        textarea:focus {
           border-color: #4493f8;
           box-shadow: inset 0 0 0 1px #4493f8;
+        }
+        .sentence-box {
+          border-left-color: #30363d;
+          background: #0d1117;
+          color: #8b949e;
+        }
+        .btn {
+          border-color: #30363d;
+          background: #21262d;
+          color: #e6edf3;
+        }
+        .btn:hover:not(:disabled) {
+          background: #30363d;
+        }
+        .btn-primary {
+          border-color: rgba(240, 246, 252, 0.15);
+          background: #238636;
+          color: #ffffff;
+        }
+        .btn-primary:hover:not(:disabled),
+        .btn-primary.saved {
+          background: #2ea043;
+        }
+        .btn-primary.error {
+          background: #da3633;
         }
       }
     `;
 
-    bar = document.createElement("div");
-    bar.className = "bar";
+    container = document.createElement("div");
+    container.className = "wrap";
 
-    saveButton = document.createElement("button");
-    saveButton.type = "button";
-    saveButton.className = "btn-save";
+    compactBar = document.createElement("div");
+    compactBar.className = "bar";
 
-    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    icon.setAttribute("viewBox", "0 0 16 16");
-    icon.setAttribute("fill", "none");
-    icon.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", "M2.5 3.5A1.5 1.5 0 0 1 4 2h8a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-9ZM5 5.5h6M5 8h6M5 10.5h3.5");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "1.4");
-    path.setAttribute("stroke-linecap", "round");
-    icon.appendChild(path);
+    analyzeButton = document.createElement("button");
+    analyzeButton.type = "button";
+    analyzeButton.className = "btn btn-primary";
+    analyzeLabel = document.createElement("span");
+    analyzeLabel.textContent = "✨ Analyser";
+    analyzeButton.append(analyzeLabel);
 
-    saveLabel = document.createElement("span");
-    saveLabel.textContent = "+ Vocabulaire";
-    saveButton.append(icon, saveLabel);
+    directButton = document.createElement("button");
+    directButton.type = "button";
+    directButton.className = "btn";
+    directButton.title = "Enregistrer directement avec traduction automatique";
+    directLabel = document.createElement("span");
+    directLabel.textContent = "+ Direct";
+    directButton.append(directLabel);
 
-    translateToggle = document.createElement("button");
-    translateToggle.type = "button";
-    translateToggle.className = "btn-translate";
-    translateToggle.title = "Ajouter une traduction avant d'enregistrer";
-    translateToggle.textContent = "+ Traduction";
+    compactBar.append(analyzeButton, directButton);
 
-    translationInput = document.createElement("input");
-    translationInput.type = "text";
-    translationInput.className = "input-translation";
-    translationInput.placeholder = "Traduction…";
-    translationInput.hidden = true;
+    previewCard = document.createElement("div");
+    previewCard.className = "preview";
+    previewCard.hidden = true;
+
+    const head = document.createElement("div");
+    head.className = "preview-head";
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "preview-title-wrap";
+    previewWord = document.createElement("h3");
+    previewWord.className = "preview-word";
+    previewBadge = document.createElement("span");
+    previewBadge.className = "provider-badge";
+    titleWrap.append(previewWord, previewBadge);
+
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "btn-close";
+    closeButton.setAttribute("aria-label", "Fermer");
+    closeButton.textContent = "×";
+    closeButton.addEventListener("click", hideUI);
+    head.append(titleWrap, closeButton);
+
+    previewWarning = document.createElement("p");
+    previewWarning.className = "warning";
+    previewWarning.hidden = true;
+
+    const row = document.createElement("div");
+    row.className = "row";
+
+    const langField = document.createElement("div");
+    langField.className = "field";
+    const langLabel = document.createElement("label");
+    langLabel.textContent = "Langue";
+    previewLang = document.createElement("select");
+    for (const lang of ["Anglais", "Espagnol", "Allemand", "Français", "Autre"]) {
+      const opt = document.createElement("option");
+      opt.textContent = lang;
+      previewLang.append(opt);
+    }
+    langField.append(langLabel, previewLang);
+
+    const transField = document.createElement("div");
+    transField.className = "field";
+    const transLabel = document.createElement("label");
+    transLabel.textContent = "Traduction";
+    previewTranslation = document.createElement("input");
+    previewTranslation.type = "text";
+    previewTranslation.placeholder = "Traduction…";
+    transField.append(transLabel, previewTranslation);
+    row.append(langField, transField);
+
+    const noteField = document.createElement("div");
+    noteField.className = "field";
+    const noteLabel = document.createElement("label");
+    noteLabel.textContent = "Note / Définition";
+    previewNote = document.createElement("textarea");
+    previewNote.rows = 2;
+    previewNote.placeholder = "Définition ou explication…";
+    noteField.append(noteLabel, previewNote);
+
+    previewSentence = document.createElement("p");
+    previewSentence.className = "sentence-box";
+    previewSentence.hidden = true;
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "btn";
+    cancelButton.textContent = "Annuler";
+    cancelButton.addEventListener("click", hideUI);
+
+    previewSaveButton = document.createElement("button");
+    previewSaveButton.type = "button";
+    previewSaveButton.className = "btn btn-primary";
+    previewSaveButton.textContent = "Enregistrer";
+    previewSaveButton.addEventListener("click", handlePreviewSave);
+    actions.append(cancelButton, previewSaveButton);
+
+    previewCard.append(head, previewWarning, row, noteField, previewSentence, actions);
 
     const keepSelection = event => {
       event.preventDefault();
       event.stopPropagation();
     };
-    saveButton.addEventListener("pointerdown", keepSelection);
-    saveButton.addEventListener("mousedown", keepSelection);
-    saveButton.addEventListener("click", handleSaveClick);
+    analyzeButton.addEventListener("pointerdown", keepSelection);
+    analyzeButton.addEventListener("mousedown", keepSelection);
+    analyzeButton.addEventListener("click", handleAnalyzeClick);
 
-    translateToggle.addEventListener("pointerdown", keepSelection);
-    translateToggle.addEventListener("mousedown", keepSelection);
-    translateToggle.addEventListener("click", event => {
-      event.preventDefault();
-      event.stopPropagation();
-      translateToggle.hidden = true;
-      translationInput.hidden = false;
-      positionBar();
-      translationInput.focus();
-    });
+    directButton.addEventListener("pointerdown", keepSelection);
+    directButton.addEventListener("mousedown", keepSelection);
+    directButton.addEventListener("click", handleDirectSaveClick);
 
-    translationInput.addEventListener("keydown", event => {
+    previewTranslation.addEventListener("keydown", event => {
       if (event.key === "Enter") {
         event.preventDefault();
-        handleSaveClick(event);
+        handlePreviewSave();
       } else if (event.key === "Escape") {
         event.preventDefault();
-        hideBar();
+        hideUI();
       }
     });
 
-    bar.append(translationInput, translateToggle, saveButton);
-    shadow.append(style, bar);
+    container.append(compactBar, previewCard);
+    shadow.append(style, container);
     (document.body || document.documentElement).appendChild(host);
   }
 
@@ -226,18 +437,24 @@
     }
   }
 
-  function hideBar() {
+  function hideUI() {
     clearTimers();
-    if (!host || !bar) return;
-    bar.classList.remove("visible");
-    saveButton.classList.remove("saved", "error");
-    saveButton.disabled = false;
-    saveLabel.textContent = "+ Vocabulaire";
-    translateToggle.hidden = false;
-    translationInput.hidden = true;
-    translationInput.value = "";
+    if (!host || !container) return;
+    container.classList.remove("visible");
+    compactBar.hidden = false;
+    previewCard.hidden = true;
+    analyzeButton.disabled = false;
+    analyzeButton.classList.remove("saved", "error");
+    analyzeLabel.textContent = "✨ Analyser";
+    directButton.disabled = false;
+    directLabel.textContent = "+ Direct";
+    previewSaveButton.disabled = false;
+    previewSaveButton.classList.remove("saved", "error");
+    previewSaveButton.textContent = "Enregistrer";
+    previewWarning.hidden = true;
     host.style.display = "none";
     isBusy = false;
+    isPreviewOpen = false;
     currentCapture = null;
   }
 
@@ -288,12 +505,12 @@
     return rects.length > 0 ? rects[0] : null;
   }
 
-  function positionBar() {
-    if (!bar || !currentCapture?.rect) return;
+  function positionPopover() {
+    if (!container || !currentCapture?.rect) return;
     const { rect } = currentCapture;
     const margin = 8;
-    const width = bar.offsetWidth || 210;
-    const height = bar.offsetHeight || 36;
+    const width = container.offsetWidth || 220;
+    const height = container.offsetHeight || 36;
 
     let left = rect.left + rect.width / 2 - width / 2;
     left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
@@ -302,35 +519,34 @@
     if (top < margin) top = rect.bottom + margin;
     top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
 
-    bar.style.left = `${Math.round(left)}px`;
-    bar.style.top = `${Math.round(top)}px`;
+    container.style.left = `${Math.round(left)}px`;
+    container.style.top = `${Math.round(top)}px`;
   }
 
   function showBarForSelection() {
-    if (isBusy) return;
-    if (host && host.style.display !== "none" && !translationInput.hidden) return;
+    if (isBusy || isPreviewOpen) return;
 
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
-      hideBar();
+      hideUI();
       return;
     }
 
     const word = selection.toString().replace(/\s+/g, " ").trim();
     if (!word || word.length > 120) {
-      hideBar();
+      hideUI();
       return;
     }
 
     if (isEditableTarget(selection.anchorNode) || isEditableTarget(selection.focusNode)) {
-      hideBar();
+      hideUI();
       return;
     }
 
     const range = selection.getRangeAt(0);
     const rect = getSelectionRect(selection);
     if (!rect || (rect.width === 0 && rect.height === 0)) {
-      hideBar();
+      hideUI();
       return;
     }
 
@@ -345,63 +561,172 @@
       rect
     };
 
-    saveButton.classList.remove("saved", "error");
-    saveButton.disabled = false;
-    saveLabel.textContent = "+ Vocabulaire";
-    translateToggle.hidden = false;
-    translationInput.hidden = true;
-    translationInput.value = "";
+    compactBar.hidden = false;
+    previewCard.hidden = true;
+    analyzeButton.disabled = false;
+    analyzeButton.classList.remove("saved", "error");
+    analyzeLabel.textContent = "✨ Analyser";
+    directButton.disabled = false;
+    directLabel.textContent = "+ Direct";
 
     host.style.display = "block";
-    bar.classList.remove("visible");
-    positionBar();
+    container.classList.remove("visible");
+    positionPopover();
 
     requestAnimationFrame(() => {
-      if (bar && host.style.display !== "none") {
-        bar.classList.add("visible");
+      if (container && host.style.display !== "none") {
+        container.classList.add("visible");
       }
     });
   }
 
-  async function handleSaveClick(event) {
+  async function handleAnalyzeClick(event) {
     event.preventDefault();
     event.stopPropagation();
     if (isBusy || !currentCapture) return;
 
     isBusy = true;
-    saveButton.disabled = true;
-    saveLabel.textContent = "Enregistrement…";
+    analyzeButton.disabled = true;
+    directButton.disabled = true;
+    analyzeLabel.textContent = "Analyse…";
+
+    let result = {
+      translation: "",
+      note: "",
+      example: "",
+      language: "Anglais",
+      providerLabel: "Manuel",
+      warning: ""
+    };
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: "analyze-vocab",
+        word: currentCapture.word,
+        sentence: currentCapture.sentence,
+        langCode: currentCapture.langCode
+      });
+      if (response?.ok && response.result) {
+        result = response.result;
+      } else {
+        result.warning = "Analyse indisponible : complète manuellement.";
+      }
+    } catch {
+      analyzeButton.classList.add("error");
+      analyzeLabel.textContent = "Rechargez la page";
+      hideTimer = setTimeout(hideUI, 1200);
+      return;
+    }
+
+    isBusy = false;
+    isPreviewOpen = true;
+    compactBar.hidden = true;
+    previewCard.hidden = false;
+
+    previewWord.textContent = currentCapture.word;
+    previewWord.title = currentCapture.word;
+    previewBadge.textContent = result.providerLabel || "API gratuite";
+    previewLang.value = result.language || "Anglais";
+    previewTranslation.value = result.translation || "";
+    previewNote.value = result.note || "";
+
+    if (!currentCapture.sentence && result.example) {
+      currentCapture.sentence = result.example;
+    }
+    if (currentCapture.sentence) {
+      previewSentence.textContent = currentCapture.sentence;
+      previewSentence.hidden = false;
+    } else {
+      previewSentence.hidden = true;
+    }
+
+    if (result.warning) {
+      previewWarning.textContent = result.warning;
+      previewWarning.hidden = false;
+    } else {
+      previewWarning.hidden = true;
+    }
+
+    positionPopover();
+    previewTranslation.focus();
+  }
+
+  async function handleDirectSaveClick(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isBusy || !currentCapture) return;
+
+    isBusy = true;
+    analyzeButton.disabled = true;
+    directButton.disabled = true;
+    directLabel.textContent = "Enregistrement…";
 
     try {
       const response = await chrome.runtime.sendMessage({
         type: "save-vocab",
         word: currentCapture.word,
-        translation: translationInput.value.trim(),
         sentence: currentCapture.sentence,
         langCode: currentCapture.langCode,
         title: document.title,
-        link: window.location.href
+        link: window.location.href,
+        autoAnalyze: true
       });
-
       if (response?.ok) {
-        saveButton.classList.add("saved");
-        saveLabel.textContent = "✓ Enregistré";
+        analyzeButton.hidden = true;
+        directButton.classList.add("btn-primary", "saved");
+        directLabel.textContent = "✓ Enregistré";
       } else {
-        saveButton.classList.add("error");
-        saveLabel.textContent = "Impossible";
+        directButton.classList.add("btn-primary", "error");
+        directLabel.textContent = "Impossible";
       }
     } catch {
-      saveButton.classList.add("error");
-      saveLabel.textContent = "Rechargez la page";
+      directButton.classList.add("btn-primary", "error");
+      directLabel.textContent = "Rechargez la page";
     }
 
     hideTimer = setTimeout(() => {
-      hideBar();
+      analyzeButton.hidden = false;
+      directButton.classList.remove("btn-primary", "saved", "error");
+      hideUI();
     }, 1100);
   }
 
+  async function handlePreviewSave() {
+    if (isBusy || !currentCapture) return;
+    isBusy = true;
+    previewSaveButton.disabled = true;
+    previewSaveButton.textContent = "Enregistrement…";
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: "save-vocab",
+        word: currentCapture.word,
+        translation: previewTranslation.value.trim(),
+        note: previewNote.value.trim(),
+        sentence: currentCapture.sentence,
+        language: previewLang.value,
+        langCode: currentCapture.langCode,
+        title: document.title,
+        link: window.location.href,
+        autoAnalyze: false
+      });
+      if (response?.ok) {
+        previewSaveButton.classList.add("saved");
+        previewSaveButton.textContent = "✓ Enregistré";
+      } else {
+        previewSaveButton.classList.add("error");
+        previewSaveButton.textContent = "Impossible";
+      }
+    } catch {
+      previewSaveButton.classList.add("error");
+      previewSaveButton.textContent = "Erreur";
+    }
+
+    hideTimer = setTimeout(hideUI, 950);
+  }
+
   function scheduleSelectionCheck() {
-    if (isBusy) return;
+    if (isBusy || isPreviewOpen) return;
     if (showTimer) clearTimeout(showTimer);
     showTimer = setTimeout(showBarForSelection, 15);
   }
@@ -409,7 +734,7 @@
   document.addEventListener("mouseup", scheduleSelectionCheck, true);
   document.addEventListener("keyup", event => {
     if (event.key === "Escape") {
-      hideBar();
+      hideUI();
       return;
     }
     if (event.shiftKey || event.key.startsWith("Arrow")) {
@@ -419,23 +744,22 @@
 
   document.addEventListener("pointerdown", event => {
     if (!host || host.style.display === "none" || isBusy) return;
-    if (event.target !== host) hideBar();
+    if (event.target !== host) hideUI();
   }, true);
 
   document.addEventListener("selectionchange", () => {
-    if (isBusy || !host || host.style.display === "none") return;
-    if (!translationInput.hidden) return;
+    if (isBusy || isPreviewOpen || !host || host.style.display === "none") return;
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.toString().trim()) {
-      hideBar();
+      hideUI();
     }
   });
 
   window.addEventListener("scroll", () => {
-    if (!isBusy && host && host.style.display !== "none" && translationInput.hidden) hideBar();
+    if (!isBusy && !isPreviewOpen && host && host.style.display !== "none") hideUI();
   }, { passive: true });
 
   window.addEventListener("resize", () => {
-    if (!isBusy && host && host.style.display !== "none") hideBar();
+    if (!isBusy && host && host.style.display !== "none") hideUI();
   }, { passive: true });
 })();
