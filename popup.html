@@ -137,14 +137,14 @@
   </dialog>
 
   <dialog id="settings-dialog" aria-labelledby="settings-title">
-    <h2 id="settings-title">Réglages API / Modèle IA</h2>
+    <h2 id="settings-title">Modèle IA (obligatoire pour la traduction)</h2>
     <form id="settings-form" method="dialog">
       <div class="field">
-        <label for="ai-provider">Source d'analyse</label>
+        <label for="ai-provider">Fournisseur IA gratuit</label>
         <select id="ai-provider" name="provider">
-          <option value="free">APIs gratuites sans clé (MyMemory + Dictionary)</option>
-          <option value="gemini">Google Gemini (clé API gratuite)</option>
-          <option value="groq">Groq (clé API gratuite)</option>
+          <option value="gemini">Google Gemini — gemini-2.5-flash (Recommandé)</option>
+          <option value="groq">Groq — llama-3.3-70b-versatile (Très rapide)</option>
+          <option value="openrouter">OpenRouter — llama-3.3-70b-instruct:free</option>
         </select>
       </div>
 
@@ -159,17 +159,18 @@
         </select>
       </div>
 
-      <div id="ai-key-group" hidden>
-        <div class="field">
-          <label for="ai-api-key">Clé API <span class="hint">(stockée localement)</span></label>
-          <input id="ai-api-key" name="apiKey" type="password" autocomplete="off" placeholder="AIza… ou gsk_…">
-          <p class="settings-hint">Clé gratuite sur Google AI Studio (Gemini) ou Groq Console. En cas d'erreur, l'extension bascule sur les APIs gratuites.</p>
+      <div class="field">
+        <div class="label-row">
+          <label for="ai-api-key">Clé API gratuite <span class="hint">(locale)</span></label>
+          <a id="ai-key-link" class="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Obtenir une clé ↗</a>
         </div>
+        <input id="ai-api-key" name="apiKey" type="password" autocomplete="off" required placeholder="AIza…">
+        <p class="settings-hint">Stockée uniquement dans Chrome (`chrome.storage.local`). Aucun envoi sans ton clic.</p>
+      </div>
 
-        <div class="field">
-          <label for="ai-model">Modèle <span class="hint">(facultatif)</span></label>
-          <input id="ai-model" name="model" placeholder="gemini-2.5-flash ou llama-3.1-8b-instant">
-        </div>
+      <div class="field">
+        <label for="ai-model">Modèle <span class="hint">(facultatif)</span></label>
+        <input id="ai-model" name="model" placeholder="gemini-2.5-flash">
       </div>
 
       <div class="dialog-actions">

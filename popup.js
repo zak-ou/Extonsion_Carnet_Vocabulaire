@@ -16,7 +16,7 @@ const settingsDialog = document.querySelector("#settings-dialog");
 const settingsForm = document.querySelector("#settings-form");
 const aiProviderSelect = document.querySelector("#ai-provider");
 const aiTargetLangSelect = document.querySelector("#ai-target-lang");
-const aiKeyGroup = document.querySelector("#ai-key-group");
+const aiKeyLink = document.querySelector("#ai-key-link");
 const aiApiKeyInput = document.querySelector("#ai-api-key");
 const aiModelInput = document.querySelector("#ai-model");
 const cancelSettingsButton = document.querySelector("#cancel-settings");
@@ -603,23 +603,28 @@ function exportCsv() {
   feedback.textContent = "Export CSV téléchargé.";
 }
 
-function updateKeyGroupVisibility() {
+function updateProviderFields() {
   const provider = aiProviderSelect.value;
-  aiKeyGroup.hidden = provider === "free";
-  aiModelInput.placeholder = provider === "groq" ? "llama-3.1-8b-instant" : "gemini-2.5-flash";
+  const info = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.gemini;
+  aiKeyLink.href = info.keyUrl;
+  aiModelInput.placeholder = info.defaultModel;
+  aiApiKeyInput.placeholder = provider === "groq" ? "gsk_…" : provider === "openrouter" ? "sk-or-…" : "AIza…";
 }
 
-aiProviderSelect.addEventListener("change", updateKeyGroupVisibility);
-
-openSettingsButton.addEventListener("click", async () => {
+async function openSettingsModal() {
   const settings = await getAiSettings();
-  aiProviderSelect.value = settings.provider || "free";
+  aiProviderSelect.value = settings.provider || "gemini";
   aiTargetLangSelect.value = settings.targetLang || "fr";
   aiApiKeyInput.value = settings.apiKey || "";
   aiModelInput.value = settings.model || "";
-  updateKeyGroupVisibility();
+  updateProviderFields();
   settingsDialog.showModal();
-});
+  if (!settings.apiKey) aiApiKeyInput.focus();
+}
+
+aiProviderSelect.addEventListener("change", updateProviderFields);
+
+openSettingsButton.addEventListener("click", openSettingsModal);
 
 cancelSettingsButton.addEventListener("click", () => {
   settingsDialog.close("cancel");
@@ -627,15 +632,25 @@ cancelSettingsButton.addEventListener("click", () => {
 
 settingsForm.addEventListener("submit", async event => {
   event.preventDefault();
+  const apiKey = aiApiKeyInput.value.trim();
+  if (!apiKey) {
+    aiApiKeyInput.setCustomValidity("Saisis ta clé API gratuite pour activer l’IA.");
+    aiApiKeyInput.reportValidity();
+    return;
+  }
+  aiApiKeyInput.setCustomValidity("");
+
   await saveAiSettings({
     provider: aiProviderSelect.value,
     targetLang: aiTargetLangSelect.value,
-    apiKey: aiApiKeyInput.value,
+    apiKey,
     model: aiModelInput.value
   });
   settingsDialog.close("save");
-  feedback.textContent = "Réglages IA enregistrés.";
+  feedback.textContent = "Clé et réglages IA enregistrés.";
 });
+
+aiApiKeyInput.addEventListener("input", () => aiApiKeyInput.setCustomValidity(""));
 
 autoFillButton.addEventListener("click", async () => {
   const word = wordInput.value.trim();
@@ -647,7 +662,7 @@ autoFillButton.addEventListener("click", async () => {
 
   autoFillButton.disabled = true;
   const previousLabel = autoFillButton.textContent;
-  autoFillButton.textContent = "Analyse…";
+  autoFillButton.textContent = "Analyse IA…";
   try {
     const langCodeMap = {
       Anglais: "en",
@@ -664,22 +679,29 @@ autoFillButton.addEventListener("click", async () => {
     });
 
     if (response?.ok && response.result) {
-      const { translation, note, example, language, providerLabel, warning } = response.result;
+      const { translation, note, example, language, providerLabel } = response.result;
       if (translation) translationInput.value = translation;
       if (note) noteInput.value = note;
       if (!sentenceInput.value.trim() && example) sentenceInput.value = example;
       if (language) languageSelect.value = language;
-      feedback.textContent = warning || `Champs pré-remplis (${providerLabel || "API"}).`;
+      feedback.textContent = `Analyse IA terminée (${providerLabel}).`;
+    } else if (response?.needsApiKey) {
+      feedback.textContent = response.error || "Configure ta clé API IA.";
+      await openSettingsModal();
     } else {
-      feedback.textContent = "Impossible d’analyser ce mot.";
+      feedback.textContent = response?.error || "Impossible d’analyser ce mot avec l’IA.";
     }
   } catch {
-    feedback.textContent = "Erreur lors de l’appel à l’API.";
+    feedback.textContent = "Erreur lors de l’appel à l’IA.";
   } finally {
     autoFillButton.textContent = previousLabel;
     autoFillButton.disabled = false;
   }
 });
+
+if (new URLSearchParams(window.location.search).get("settings") === "1") {
+  openSettingsModal();
+}
 
 function exportJson() {
   if (words.size === 0) return;

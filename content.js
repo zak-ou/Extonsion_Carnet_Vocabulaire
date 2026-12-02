@@ -14,7 +14,8 @@
   let previewCard = null;
   let previewWord = null;
   let previewBadge = null;
-  let previewWarning = null;
+  let previewError = null;
+  let setupButton = null;
   let previewLang = null;
   let previewTranslation = null;
   let previewNote = null;
@@ -65,7 +66,7 @@
         user-select: none;
       }
       .preview {
-        width: 310px;
+        width: 326px;
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -77,8 +78,9 @@
       }
       .bar[hidden],
       .preview[hidden],
-      .warning[hidden],
-      .sentence-box[hidden] {
+      .error-box[hidden],
+      .sentence-box[hidden],
+      .btn-setup[hidden] {
         display: none;
       }
       .preview-head {
@@ -129,14 +131,15 @@
         background: #eff2f5;
         color: #1f2328;
       }
-      .warning {
+      .error-box {
         margin: 0;
-        padding: 5px 8px;
-        border: 1px solid rgba(212, 167, 44, 0.4);
+        padding: 6px 8px;
+        border: 1px solid rgba(255, 129, 130, 0.4);
         border-radius: 6px;
-        background: #fff8c5;
-        color: #9a6700;
-        font-size: 11px;
+        background: #ffebe9;
+        color: #cf222e;
+        font-size: 11.5px;
+        line-height: 1.4;
       }
       .row {
         display: grid;
@@ -168,7 +171,7 @@
       }
       textarea {
         resize: vertical;
-        min-height: 44px;
+        min-height: 50px;
       }
       input:focus,
       select:focus,
@@ -225,6 +228,15 @@
       .btn-primary.error {
         background: #cf222e;
       }
+      .btn-setup {
+        border-color: rgba(84, 174, 255, 0.4);
+        background: #ddf4ff;
+        color: #0969da;
+        font-weight: 600;
+      }
+      .btn-setup:hover {
+        background: #cfe8fa;
+      }
       .btn:disabled {
         opacity: 0.7;
         cursor: default;
@@ -241,17 +253,21 @@
           border-bottom-color: rgba(48, 54, 61, 0.8);
         }
         .preview-word { color: #e6edf3; }
-        .provider-badge {
+        .provider-badge,
+        .btn-setup {
           border-color: rgba(56, 139, 253, 0.4);
           background: rgba(56, 139, 253, 0.15);
           color: #58a6ff;
         }
+        .btn-setup:hover {
+          background: rgba(56, 139, 253, 0.25);
+        }
         .btn-close { color: #8b949e; }
         .btn-close:hover { background: #21262d; color: #e6edf3; }
-        .warning {
-          border-color: rgba(187, 128, 9, 0.4);
-          background: rgba(187, 128, 9, 0.15);
-          color: #d29922;
+        .error-box {
+          border-color: rgba(248, 81, 73, 0.4);
+          background: rgba(248, 81, 73, 0.15);
+          color: #ff7b72;
         }
         label { color: #8b949e; }
         input,
@@ -305,15 +321,15 @@
     analyzeButton.type = "button";
     analyzeButton.className = "btn btn-primary";
     analyzeLabel = document.createElement("span");
-    analyzeLabel.textContent = "✨ Analyser";
+    analyzeLabel.textContent = "✨ Traduire (IA)";
     analyzeButton.append(analyzeLabel);
 
     directButton = document.createElement("button");
     directButton.type = "button";
     directButton.className = "btn";
-    directButton.title = "Enregistrer directement avec traduction automatique";
+    directButton.title = "Traduire avec l'IA et enregistrer directement";
     directLabel = document.createElement("span");
-    directLabel.textContent = "+ Direct";
+    directLabel.textContent = "+ Direct (IA)";
     directButton.append(directLabel);
 
     compactBar.append(analyzeButton, directButton);
@@ -340,9 +356,19 @@
     closeButton.addEventListener("click", hideUI);
     head.append(titleWrap, closeButton);
 
-    previewWarning = document.createElement("p");
-    previewWarning.className = "warning";
-    previewWarning.hidden = true;
+    previewError = document.createElement("p");
+    previewError.className = "error-box";
+    previewError.hidden = true;
+
+    setupButton = document.createElement("button");
+    setupButton.type = "button";
+    setupButton.className = "btn btn-setup";
+    setupButton.textContent = "Configurer ma clé API IA gratuite";
+    setupButton.hidden = true;
+    setupButton.addEventListener("click", () => {
+      chrome.runtime.sendMessage({ type: "open-ai-settings" }).catch(() => {});
+      hideUI();
+    });
 
     const row = document.createElement("div");
     row.className = "row";
@@ -362,7 +388,7 @@
     const transField = document.createElement("div");
     transField.className = "field";
     const transLabel = document.createElement("label");
-    transLabel.textContent = "Traduction";
+    transLabel.textContent = "Traduction IA";
     previewTranslation = document.createElement("input");
     previewTranslation.type = "text";
     previewTranslation.placeholder = "Traduction…";
@@ -372,10 +398,10 @@
     const noteField = document.createElement("div");
     noteField.className = "field";
     const noteLabel = document.createElement("label");
-    noteLabel.textContent = "Note / Définition";
+    noteLabel.textContent = "Explication & Synonymes";
     previewNote = document.createElement("textarea");
     previewNote.rows = 2;
-    previewNote.placeholder = "Définition ou explication…";
+    previewNote.placeholder = "Nature, explication en contexte, synonymes…";
     noteField.append(noteLabel, previewNote);
 
     previewSentence = document.createElement("p");
@@ -397,7 +423,7 @@
     previewSaveButton.addEventListener("click", handlePreviewSave);
     actions.append(cancelButton, previewSaveButton);
 
-    previewCard.append(head, previewWarning, row, noteField, previewSentence, actions);
+    previewCard.append(head, previewError, setupButton, row, noteField, previewSentence, actions);
 
     const keepSelection = event => {
       event.preventDefault();
@@ -445,13 +471,14 @@
     previewCard.hidden = true;
     analyzeButton.disabled = false;
     analyzeButton.classList.remove("saved", "error");
-    analyzeLabel.textContent = "✨ Analyser";
+    analyzeLabel.textContent = "✨ Traduire (IA)";
     directButton.disabled = false;
-    directLabel.textContent = "+ Direct";
+    directLabel.textContent = "+ Direct (IA)";
     previewSaveButton.disabled = false;
     previewSaveButton.classList.remove("saved", "error");
     previewSaveButton.textContent = "Enregistrer";
-    previewWarning.hidden = true;
+    previewError.hidden = true;
+    setupButton.hidden = true;
     host.style.display = "none";
     isBusy = false;
     isPreviewOpen = false;
@@ -533,7 +560,7 @@
     }
 
     const word = selection.toString().replace(/\s+/g, " ").trim();
-    if (!word || word.length > 120) {
+    if (!word || word.length > 160) {
       hideUI();
       return;
     }
@@ -565,9 +592,9 @@
     previewCard.hidden = true;
     analyzeButton.disabled = false;
     analyzeButton.classList.remove("saved", "error");
-    analyzeLabel.textContent = "✨ Analyser";
+    analyzeLabel.textContent = "✨ Traduire (IA)";
     directButton.disabled = false;
-    directLabel.textContent = "+ Direct";
+    directLabel.textContent = "+ Direct (IA)";
 
     host.style.display = "block";
     container.classList.remove("visible");
@@ -580,44 +607,7 @@
     });
   }
 
-  async function handleAnalyzeClick(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    if (isBusy || !currentCapture) return;
-
-    isBusy = true;
-    analyzeButton.disabled = true;
-    directButton.disabled = true;
-    analyzeLabel.textContent = "Analyse…";
-
-    let result = {
-      translation: "",
-      note: "",
-      example: "",
-      language: "Anglais",
-      providerLabel: "Manuel",
-      warning: ""
-    };
-
-    try {
-      const response = await chrome.runtime.sendMessage({
-        type: "analyze-vocab",
-        word: currentCapture.word,
-        sentence: currentCapture.sentence,
-        langCode: currentCapture.langCode
-      });
-      if (response?.ok && response.result) {
-        result = response.result;
-      } else {
-        result.warning = "Analyse indisponible : complète manuellement.";
-      }
-    } catch {
-      analyzeButton.classList.add("error");
-      analyzeLabel.textContent = "Rechargez la page";
-      hideTimer = setTimeout(hideUI, 1200);
-      return;
-    }
-
+  function openPreviewPanel({ result = null, errorMessage = "", needsApiKey = false }) {
     isBusy = false;
     isPreviewOpen = true;
     compactBar.hidden = true;
@@ -625,12 +615,12 @@
 
     previewWord.textContent = currentCapture.word;
     previewWord.title = currentCapture.word;
-    previewBadge.textContent = result.providerLabel || "API gratuite";
-    previewLang.value = result.language || "Anglais";
-    previewTranslation.value = result.translation || "";
-    previewNote.value = result.note || "";
+    previewBadge.textContent = result?.providerLabel || "IA requise";
+    previewLang.value = result?.language || "Anglais";
+    previewTranslation.value = result?.translation || "";
+    previewNote.value = result?.note || "";
 
-    if (!currentCapture.sentence && result.example) {
+    if (!currentCapture.sentence && result?.example) {
       currentCapture.sentence = result.example;
     }
     if (currentCapture.sentence) {
@@ -640,15 +630,49 @@
       previewSentence.hidden = true;
     }
 
-    if (result.warning) {
-      previewWarning.textContent = result.warning;
-      previewWarning.hidden = false;
+    if (errorMessage) {
+      previewError.textContent = errorMessage;
+      previewError.hidden = false;
     } else {
-      previewWarning.hidden = true;
+      previewError.hidden = true;
     }
+    setupButton.hidden = !needsApiKey;
 
     positionPopover();
-    previewTranslation.focus();
+    if (!needsApiKey) previewTranslation.focus();
+  }
+
+  async function handleAnalyzeClick(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isBusy || !currentCapture) return;
+
+    isBusy = true;
+    analyzeButton.disabled = true;
+    directButton.disabled = true;
+    analyzeLabel.textContent = "Analyse IA…";
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: "analyze-vocab",
+        word: currentCapture.word,
+        sentence: currentCapture.sentence,
+        langCode: currentCapture.langCode
+      });
+
+      if (response?.ok && response.result) {
+        openPreviewPanel({ result: response.result });
+      } else {
+        openPreviewPanel({
+          errorMessage: response?.error || "Erreur lors de l'analyse IA.",
+          needsApiKey: Boolean(response?.needsApiKey)
+        });
+      }
+    } catch {
+      analyzeButton.classList.add("error");
+      analyzeLabel.textContent = "Rechargez la page";
+      hideTimer = setTimeout(hideUI, 1200);
+    }
   }
 
   async function handleDirectSaveClick(event) {
@@ -659,7 +683,7 @@
     isBusy = true;
     analyzeButton.disabled = true;
     directButton.disabled = true;
-    directLabel.textContent = "Enregistrement…";
+    directLabel.textContent = "IA en cours…";
 
     try {
       const response = await chrome.runtime.sendMessage({
@@ -674,21 +698,23 @@
       if (response?.ok) {
         analyzeButton.hidden = true;
         directButton.classList.add("btn-primary", "saved");
-        directLabel.textContent = "✓ Enregistré";
+        directLabel.textContent = "✓ Enregistré (IA)";
+        hideTimer = setTimeout(() => {
+          analyzeButton.hidden = false;
+          directButton.classList.remove("btn-primary", "saved", "error");
+          hideUI();
+        }, 1100);
       } else {
-        directButton.classList.add("btn-primary", "error");
-        directLabel.textContent = "Impossible";
+        openPreviewPanel({
+          errorMessage: response?.error || "Erreur IA.",
+          needsApiKey: Boolean(response?.needsApiKey)
+        });
       }
     } catch {
       directButton.classList.add("btn-primary", "error");
       directLabel.textContent = "Rechargez la page";
+      hideTimer = setTimeout(hideUI, 1200);
     }
-
-    hideTimer = setTimeout(() => {
-      analyzeButton.hidden = false;
-      directButton.classList.remove("btn-primary", "saved", "error");
-      hideUI();
-    }, 1100);
   }
 
   async function handlePreviewSave() {

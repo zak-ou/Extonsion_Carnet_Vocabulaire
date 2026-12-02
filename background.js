@@ -52,20 +52,16 @@ async function saveVocabEntry({
   let finalSentence = typeof sentence === "string" ? sentence.trim() : "";
   let finalLanguage = language || mapLangCodeToLabel(langCode);
 
-  if (autoAnalyze && (!finalTranslation || !finalNote)) {
-    try {
-      const analyzed = await analyzeSelection({
-        word: cleanWord,
-        sentence: finalSentence,
-        langCode
-      });
-      if (!finalTranslation && analyzed.translation) finalTranslation = analyzed.translation;
-      if (!finalNote && analyzed.note) finalNote = analyzed.note;
-      if (!finalSentence && analyzed.example) finalSentence = analyzed.example;
-      if (!language && analyzed.language) finalLanguage = analyzed.language;
-    } catch {
-      // Save the word even when offline or when free APIs fail.
-    }
+  if (autoAnalyze) {
+    const analyzed = await analyzeSelection({
+      word: cleanWord,
+      sentence: finalSentence,
+      langCode
+    });
+    if (!finalTranslation && analyzed.translation) finalTranslation = analyzed.translation;
+    if (!finalNote && analyzed.note) finalNote = analyzed.note;
+    if (!finalSentence && analyzed.example) finalSentence = analyzed.example;
+    if (analyzed.language) finalLanguage = analyzed.language;
   }
 
   const entry = newWord({
@@ -81,10 +77,14 @@ async function saveVocabEntry({
   return true;
 }
 
+function openAiSettingsPage() {
+  return chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?settings=1") });
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: vocabMenuId,
-    title: "Ajouter au carnet de vocabulaire",
+    title: "Traduire et ajouter avec l’IA",
     contexts: ["selection"],
     documentUrlPatterns: ["http://*/*", "https://*/*"]
   }, () => {
@@ -123,11 +123,22 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       autoAnalyze: true
     });
   } catch (error) {
-    console.error("Impossible d’enregistrer le mot sélectionné.", error);
+    if (error?.needsApiKey) {
+      openAiSettingsPage();
+    } else {
+      console.error("Impossible d’analyser et enregistrer le mot sélectionné.", error);
+    }
   }
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "open-ai-settings") {
+    openAiSettingsPage()
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
   if (message?.type === "analyze-vocab") {
     analyzeSelection({
       word: message.word,
@@ -136,8 +147,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     })
       .then(result => sendResponse({ ok: true, result }))
       .catch(error => {
-        console.error("Impossible d’analyser la sélection.", error);
-        sendResponse({ ok: false });
+        sendResponse({
+          ok: false,
+          needsApiKey: Boolean(error?.needsApiKey),
+          error: error?.message || "Erreur lors de l'analyse IA."
+        });
       });
     return true;
   }
@@ -156,8 +170,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     })
       .then(ok => sendResponse({ ok }))
       .catch(error => {
-        console.error("Impossible d’enregistrer le mot sélectionné.", error);
-        sendResponse({ ok: false });
+        sendResponse({
+          ok: false,
+          needsApiKey: Boolean(error?.needsApiKey),
+          error: error?.message || "Impossible d'enregistrer ce mot."
+        });
       });
     return true;
   }

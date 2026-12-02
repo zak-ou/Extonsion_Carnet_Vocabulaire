@@ -1,9 +1,27 @@
 const AI_SETTINGS_KEY = "settings:ai";
 const DEFAULT_AI_SETTINGS = {
-  provider: "free",
+  provider: "gemini",
   targetLang: "fr",
   apiKey: "",
   model: ""
+};
+
+const PROVIDER_DEFAULTS = {
+  gemini: {
+    label: "Gemini",
+    defaultModel: "gemini-2.5-flash",
+    keyUrl: "https://aistudio.google.com/apikey"
+  },
+  groq: {
+    label: "Groq",
+    defaultModel: "llama-3.3-70b-versatile",
+    keyUrl: "https://console.groq.com/keys"
+  },
+  openrouter: {
+    label: "OpenRouter",
+    defaultModel: "meta-llama/llama-3.3-70b-instruct:free",
+    keyUrl: "https://openrouter.ai/keys"
+  }
 };
 
 const LANGUAGE_LABELS = {
@@ -28,23 +46,18 @@ function mapLangCodeToLabel(langCode) {
   return LANGUAGE_LABELS[code] || "Anglais";
 }
 
-function normalizeSourceCode(langCode, targetLang) {
-  const code = (langCode || "").toLowerCase().split("-")[0];
-  if (code && code !== targetLang && /^[a-z]{2}$/.test(code)) {
-    return code;
-  }
-  return targetLang === "en" ? "fr" : "en";
-}
-
 async function getAiSettings() {
   const stored = await chrome.storage.local.get(AI_SETTINGS_KEY);
-  return { ...DEFAULT_AI_SETTINGS, ...(stored[AI_SETTINGS_KEY] || {}) };
+  const raw = stored[AI_SETTINGS_KEY] || {};
+  const provider = PROVIDER_DEFAULTS[raw.provider] ? raw.provider : "gemini";
+  return { ...DEFAULT_AI_SETTINGS, ...raw, provider };
 }
 
 function saveAiSettings(settings) {
+  const provider = PROVIDER_DEFAULTS[settings.provider] ? settings.provider : "gemini";
   return chrome.storage.local.set({
     [AI_SETTINGS_KEY]: {
-      provider: ["free", "gemini", "groq"].includes(settings.provider) ? settings.provider : "free",
+      provider,
       targetLang: TARGET_LANG_NAMES[settings.targetLang] ? settings.targetLang : "fr",
       apiKey: typeof settings.apiKey === "string" ? settings.apiKey.trim() : "",
       model: typeof settings.model === "string" ? settings.model.trim() : ""
@@ -52,99 +65,82 @@ function saveAiSettings(settings) {
   });
 }
 
-async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 8000) {
+async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 15000) {
   const response = await fetch(url, {
     ...options,
     signal: AbortSignal.timeout(timeoutMs)
   });
+  const text = await response.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+    const apiMessage = data?.error?.message || data?.message || `HTTP ${response.status}`;
+    const err = new Error(apiMessage);
+    err.status = response.status;
+    throw err;
   }
-  return response.json();
-}
-
-async function fetchMyMemoryTranslation(text, sourceCode, targetLang) {
-  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(`${sourceCode}|${targetLang}`)}`;
-  const data = await fetchJsonWithTimeout(url);
-  if (Number(data?.responseStatus) !== 200) return "";
-  const translated = data?.responseData?.translatedText?.trim() || "";
-  if (!translated || translated.toUpperCase().includes("MYMEMORY WARNING")) return "";
-  return translated;
-}
-
-async function fetchDictionaryEntry(word, sourceCode) {
-  const clean = word.trim();
-  if (!clean || /\s/.test(clean) || !["en", "es", "de", "fr"].includes(sourceCode)) {
-    return null;
-  }
-  const url = `https://api.dictionaryapi.dev/api/v2/entries/${sourceCode}/${encodeURIComponent(clean)}`;
-  const data = await fetchJsonWithTimeout(url);
-  const first = Array.isArray(data) ? data[0] : null;
-  if (!first) return null;
-
-  const phonetic = first.phonetic || first.phonetics?.find(p => p?.text)?.text || "";
-  const meaning = first.meanings?.[0];
-  const def = meaning?.definitions?.[0];
-  const parts = [];
-  if (meaning?.partOfSpeech) parts.push(meaning.partOfSpeech);
-  if (phonetic) parts.push(phonetic);
-
-  const prefix = parts.length ? `[${parts.join(" · ")}] ` : "";
-  const note = def?.definition ? `${prefix}${def.definition}` : "";
-  const example = def?.example || "";
-  return { note, example };
-}
-
-async function analyzeWithFreeApis({ word, langCode }, targetLang) {
-  const sourceCode = normalizeSourceCode(langCode, targetLang);
-  const [translationResult, dictResult] = await Promise.allSettled([
-    fetchMyMemoryTranslation(word, sourceCode, targetLang),
-    fetchDictionaryEntry(word, sourceCode)
-  ]);
-
-  const translation = translationResult.status === "fulfilled" ? translationResult.value : "";
-  const dict = dictResult.status === "fulfilled" ? dictResult.value : null;
-
-  return {
-    translation,
-    note: dict?.note || "",
-    example: dict?.example || "",
-    language: mapLangCodeToLabel(sourceCode),
-    providerLabel: "API gratuite",
-    warning: !translation && !dict?.note ? "Aucune réponse reçue des APIs gratuites." : ""
-  };
+  return data;
 }
 
 function buildLlmPrompt({ word, sentence, langCode }, targetLang) {
   const targetName = TARGET_LANG_NAMES[targetLang] || "français";
   return [
-    `Tu es un assistant de vocabulaire.`,
-    `Analyse le mot ou l'expression "${word}"`,
-    sentence ? `dans la phrase de contexte : "${sentence}"` : "",
-    langCode ? `(langue de la page : ${langCode})` : "",
-    `Réponds uniquement en JSON valide avec exactement ces 3 clés :`,
-    `- "translation": traduction concise et naturelle en ${targetName} adaptée au contexte.`,
-    `- "language": une valeur parmi "Anglais", "Espagnol", "Allemand", "Français", "Autre".`,
-    `- "note": nature grammaticale et brève explication en ${targetName} (max 160 caractères).`
+    `Tu es un assistant linguistique expert pour l'apprentissage du vocabulaire en contexte.`,
+    `Analyse le mot ou l'expression : "${word}"`,
+    sentence ? `Phrase de contexte : "${sentence}"` : "",
+    langCode ? `Indice de langue de la page : ${langCode}` : "",
+    `Réponds uniquement en JSON valide avec exactement ces 6 clés :`,
+    `- "translation": traduction naturelle et précise en ${targetName} adaptée au contexte.`,
+    `- "language": langue du mot d'origine, exactement une parmi "Anglais", "Espagnol", "Allemand", "Français", "Autre".`,
+    `- "partOfSpeech": nature grammaticale courte en ${targetName} (ex: "nom", "verbe", "adjectif", "expression").`,
+    `- "explanation": explication claire et concise du sens/nuance en ${targetName} (max 160 caractères).`,
+    `- "synonyms": tableau de 0 à 3 synonymes courts dans la langue d'origine.`,
+    `- "example": une phrase d'exemple courte et naturelle dans la langue d'origine utilisant ce mot.`
   ].filter(Boolean).join("\n");
 }
 
-function normalizeLlmResult(parsed, fallbackLangCode, providerLabel) {
+function extractJsonObject(rawText) {
+  const trimmed = (rawText || "").trim();
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  return JSON.parse(candidate);
+}
+
+function formatRichNote(parsed) {
+  const pos = typeof parsed?.partOfSpeech === "string" ? parsed.partOfSpeech.trim() : "";
+  const explanation = typeof parsed?.explanation === "string" ? parsed.explanation.trim() : "";
+  const synonyms = Array.isArray(parsed?.synonyms)
+    ? parsed.synonyms.map(s => String(s).trim()).filter(Boolean).slice(0, 3)
+    : [];
+
+  const parts = [];
+  if (pos && explanation) parts.push(`[${pos}] ${explanation}`);
+  else if (explanation) parts.push(explanation);
+  else if (pos) parts.push(`[${pos}]`);
+
+  if (synonyms.length > 0) parts.push(`Syn. : ${synonyms.join(", ")}`);
+  return parts.join(" · ");
+}
+
+function normalizeLlmResult(parsed, fallbackLangCode, providerLabel, model) {
   const language = ALLOWED_LANGUAGES.has(parsed?.language)
     ? parsed.language
     : mapLangCodeToLabel(fallbackLangCode);
   return {
     translation: typeof parsed?.translation === "string" ? parsed.translation.trim() : "",
-    note: typeof parsed?.note === "string" ? parsed.note.trim() : "",
-    example: "",
+    note: formatRichNote(parsed),
+    example: typeof parsed?.example === "string" ? parsed.example.trim() : "",
     language,
-    providerLabel,
-    warning: ""
+    providerLabel: `${providerLabel} · ${model}`
   };
 }
 
 async function analyzeWithGemini(payload, settings) {
-  const model = settings.model || "gemini-2.5-flash";
+  const model = settings.model || PROVIDER_DEFAULTS.gemini.defaultModel;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(settings.apiKey)}`;
   const data = await fetchJsonWithTimeout(url, {
     method: "POST",
@@ -156,20 +152,22 @@ async function analyzeWithGemini(payload, settings) {
         responseMimeType: "application/json"
       }
     })
-  }, 12000);
+  });
 
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  const parsed = JSON.parse(rawText);
-  return normalizeLlmResult(parsed, payload.langCode, "Gemini");
+  const parsed = extractJsonObject(rawText);
+  return normalizeLlmResult(parsed, payload.langCode, PROVIDER_DEFAULTS.gemini.label, model);
 }
 
-async function analyzeWithGroq(payload, settings) {
-  const model = settings.model || "llama-3.1-8b-instant";
-  const data = await fetchJsonWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
+async function analyzeWithOpenAiCompatible(endpoint, extraHeaders, providerKey, payload, settings) {
+  const info = PROVIDER_DEFAULTS[providerKey];
+  const model = settings.model || info.defaultModel;
+  const data = await fetchJsonWithTimeout(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${settings.apiKey}`
+      Authorization: `Bearer ${settings.apiKey}`,
+      ...extraHeaders
     },
     body: JSON.stringify({
       model,
@@ -177,39 +175,52 @@ async function analyzeWithGroq(payload, settings) {
       response_format: { type: "json_object" },
       messages: [{ role: "user", content: buildLlmPrompt(payload, settings.targetLang) }]
     })
-  }, 12000);
+  });
 
   const rawText = data?.choices?.[0]?.message?.content || "";
-  const parsed = JSON.parse(rawText);
-  return normalizeLlmResult(parsed, payload.langCode, "Groq");
+  const parsed = extractJsonObject(rawText);
+  return normalizeLlmResult(parsed, payload.langCode, info.label, model);
 }
 
 async function analyzeSelection({ word, sentence = "", langCode = "" }) {
   const cleanWord = typeof word === "string" ? word.trim() : "";
   if (!cleanWord) {
-    return { translation: "", note: "", example: "", language: "Anglais", providerLabel: "", warning: "" };
+    const err = new Error("Sélectionne un mot ou une expression à analyser.");
+    throw err;
   }
 
   const settings = await getAiSettings();
+  if (!settings.apiKey) {
+    const err = new Error("Clé API IA manquante. Ajoute ta clé gratuite dans les réglages IA.");
+    err.needsApiKey = true;
+    throw err;
+  }
+
   const payload = { word: cleanWord, sentence: sentence.trim(), langCode };
 
-  if (settings.provider === "gemini" && settings.apiKey) {
-    try {
-      return await analyzeWithGemini(payload, settings);
-    } catch {
-      const fallback = await analyzeWithFreeApis(payload, settings.targetLang);
-      return { ...fallback, warning: "Gemini indisponible : bascule sur API gratuite." };
-    }
+  if (settings.provider === "gemini") {
+    return analyzeWithGemini(payload, settings);
+  }
+  if (settings.provider === "groq") {
+    return analyzeWithOpenAiCompatible(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {},
+      "groq",
+      payload,
+      settings
+    );
+  }
+  if (settings.provider === "openrouter") {
+    return analyzeWithOpenAiCompatible(
+      "https://openrouter.ai/api/v1/chat/completions",
+      { "X-Title": "Carnet de vocabulaire" },
+      "openrouter",
+      payload,
+      settings
+    );
   }
 
-  if (settings.provider === "groq" && settings.apiKey) {
-    try {
-      return await analyzeWithGroq(payload, settings);
-    } catch {
-      const fallback = await analyzeWithFreeApis(payload, settings.targetLang);
-      return { ...fallback, warning: "Groq indisponible : bascule sur API gratuite." };
-    }
-  }
-
-  return analyzeWithFreeApis(payload, settings.targetLang);
+  const err = new Error("Fournisseur IA non reconnu.");
+  err.needsApiKey = true;
+  throw err;
 }
