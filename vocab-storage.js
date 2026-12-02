@@ -11,6 +11,7 @@ function isWebLink(value) {
 function newWord({
   word,
   translation = "",
+  note = "",
   sentence = "",
   language = "Anglais",
   title = "",
@@ -26,6 +27,7 @@ function newWord({
     reviewCount: 0,
     word,
     translation,
+    note,
     sentence,
     language,
     title,

@@ -1,19 +1,8 @@
-importScripts("vocab-storage.js");
+importScripts("vocab-storage.js", "ai-service.js");
 
 const vocabMenuId = "save-vocab-selection";
 const badgeAlarmName = "refresh-due-badge";
 let badgeRevision = 0;
-
-function mapLanguageCode(langCode) {
-  const code = (langCode || "").toLowerCase().split("-")[0];
-  switch (code) {
-    case "en": return "Anglais";
-    case "es": return "Espagnol";
-    case "de": return "Allemand";
-    case "fr": return "Français";
-    default: return "Anglais";
-  }
-}
 
 async function updateBadge() {
   const revision = ++badgeRevision;
@@ -43,16 +32,48 @@ async function updateBadge() {
   }
 }
 
-async function saveVocabEntry({ word, translation, sentence, language, title, link }) {
+async function saveVocabEntry({
+  word,
+  translation,
+  note,
+  sentence,
+  language,
+  langCode,
+  title,
+  link,
+  autoAnalyze = false
+}) {
   const cleanWord = typeof word === "string" ? word.trim() : "";
   const cleanLink = typeof link === "string" ? link.trim() : "";
   if (!cleanWord || !isWebLink(cleanLink)) return false;
 
+  let finalTranslation = typeof translation === "string" ? translation.trim() : "";
+  let finalNote = typeof note === "string" ? note.trim() : "";
+  let finalSentence = typeof sentence === "string" ? sentence.trim() : "";
+  let finalLanguage = language || mapLangCodeToLabel(langCode);
+
+  if (autoAnalyze && (!finalTranslation || !finalNote)) {
+    try {
+      const analyzed = await analyzeSelection({
+        word: cleanWord,
+        sentence: finalSentence,
+        langCode
+      });
+      if (!finalTranslation && analyzed.translation) finalTranslation = analyzed.translation;
+      if (!finalNote && analyzed.note) finalNote = analyzed.note;
+      if (!finalSentence && analyzed.example) finalSentence = analyzed.example;
+      if (!language && analyzed.language) finalLanguage = analyzed.language;
+    } catch {
+      // Save the word even when offline or when free APIs fail.
+    }
+  }
+
   const entry = newWord({
     word: cleanWord,
-    translation: typeof translation === "string" ? translation.trim() : "",
-    sentence: typeof sentence === "string" ? sentence.trim() : "",
-    language: language || "Anglais",
+    translation: finalTranslation,
+    note: finalNote,
+    sentence: finalSentence,
+    language: finalLanguage,
     title: typeof title === "string" ? title.trim() : "",
     link: cleanLink
   });
@@ -98,7 +119,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     await saveVocabEntry({
       word: info.selectionText,
       title: tab?.title,
-      link: info.frameUrl || info.pageUrl || tab?.url
+      link: info.frameUrl || info.pageUrl || tab?.url,
+      autoAnalyze: true
     });
   } catch (error) {
     console.error("Impossible d’enregistrer le mot sélectionné.", error);
@@ -106,23 +128,39 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type !== "save-vocab") return;
+  if (message?.type === "analyze-vocab") {
+    analyzeSelection({
+      word: message.word,
+      sentence: message.sentence,
+      langCode: message.langCode
+    })
+      .then(result => sendResponse({ ok: true, result }))
+      .catch(error => {
+        console.error("Impossible d’analyser la sélection.", error);
+        sendResponse({ ok: false });
+      });
+    return true;
+  }
 
-  saveVocabEntry({
-    word: message.word,
-    translation: message.translation,
-    sentence: message.sentence,
-    language: message.language || mapLanguageCode(message.langCode),
-    title: message.title || sender.tab?.title,
-    link: message.link || sender.frameUrl || sender.url || sender.tab?.url
-  })
-    .then(ok => sendResponse({ ok }))
-    .catch(error => {
-      console.error("Impossible d’enregistrer le mot sélectionné.", error);
-      sendResponse({ ok: false });
-    });
-
-  return true;
+  if (message?.type === "save-vocab") {
+    saveVocabEntry({
+      word: message.word,
+      translation: message.translation,
+      note: message.note,
+      sentence: message.sentence,
+      language: message.language,
+      langCode: message.langCode,
+      title: message.title || sender.tab?.title,
+      link: message.link || sender.frameUrl || sender.url || sender.tab?.url,
+      autoAnalyze: Boolean(message.autoAnalyze)
+    })
+      .then(ok => sendResponse({ ok }))
+      .catch(error => {
+        console.error("Impossible d’enregistrer le mot sélectionné.", error);
+        sendResponse({ ok: false });
+      });
+    return true;
+  }
 });
 
 updateBadge();

@@ -4,6 +4,12 @@
   "version": "0.1.0",
   "description": "Enregistrez des mots avec leur phrase de contexte et révisez-les par flashcards.",
   "permissions": ["storage", "activeTab", "contextMenus", "alarms"],
+  "host_permissions": [
+    "https://api.mymemory.translated.net/*",
+    "https://api.dictionaryapi.dev/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.groq.com/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
