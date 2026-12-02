@@ -6,6 +6,7 @@
   <title>Carnet de vocabulaire</title>
   <link rel="stylesheet" href="popup.css">
   <script src="vocab-storage.js" defer></script>
+  <script src="ai-service.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
 <body>
@@ -15,9 +16,12 @@
         <span class="brand-mark" aria-hidden="true">V</span>
         <h1>Vocabulaire</h1>
       </div>
-      <button id="toggle-form" class="btn-primary" type="button" aria-expanded="false" aria-controls="word-form">
-        + Ajouter un mot
-      </button>
+      <div class="topbar-actions">
+        <button id="open-settings" type="button" title="Réglages API / IA">IA</button>
+        <button id="toggle-form" class="btn-primary" type="button" aria-expanded="false" aria-controls="word-form">
+          + Ajouter un mot
+        </button>
+      </div>
     </header>
 
     <p class="feedback" role="status"></p>
@@ -46,8 +50,16 @@
       </div>
 
       <div class="field">
-        <label for="translation">Traduction / Sens <span class="hint">(facultatif)</span></label>
+        <div class="label-row">
+          <label for="translation">Traduction / Sens <span class="hint">(facultatif)</span></label>
+          <button id="auto-fill" class="btn-ghost" type="button">✨ Auto</button>
+        </div>
         <input id="translation" name="translation" placeholder="solution de contournement">
+      </div>
+
+      <div class="field">
+        <label for="note">Note / Définition <span class="hint">(facultative)</span></label>
+        <textarea id="note" name="note" rows="2" placeholder="Nature du mot, nuance ou explication…"></textarea>
       </div>
 
       <div class="field">
@@ -121,6 +133,49 @@
     <form method="dialog">
       <button value="cancel" autofocus>Annuler</button>
       <button value="delete" class="btn-danger">Supprimer</button>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <h2 id="settings-title">Réglages API / Modèle IA</h2>
+    <form id="settings-form" method="dialog">
+      <div class="field">
+        <label for="ai-provider">Source d'analyse</label>
+        <select id="ai-provider" name="provider">
+          <option value="free">APIs gratuites sans clé (MyMemory + Dictionary)</option>
+          <option value="gemini">Google Gemini (clé API gratuite)</option>
+          <option value="groq">Groq (clé API gratuite)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="ai-target-lang">Traduire vers</label>
+        <select id="ai-target-lang" name="targetLang">
+          <option value="fr">Français</option>
+          <option value="en">Anglais</option>
+          <option value="es">Espagnol</option>
+          <option value="de">Allemand</option>
+          <option value="ar">Arabe</option>
+        </select>
+      </div>
+
+      <div id="ai-key-group" hidden>
+        <div class="field">
+          <label for="ai-api-key">Clé API <span class="hint">(stockée localement)</span></label>
+          <input id="ai-api-key" name="apiKey" type="password" autocomplete="off" placeholder="AIza… ou gsk_…">
+          <p class="settings-hint">Clé gratuite sur Google AI Studio (Gemini) ou Groq Console. En cas d'erreur, l'extension bascule sur les APIs gratuites.</p>
+        </div>
+
+        <div class="field">
+          <label for="ai-model">Modèle <span class="hint">(facultatif)</span></label>
+          <input id="ai-model" name="model" placeholder="gemini-2.5-flash ou llama-3.1-8b-instant">
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button value="cancel" type="button" id="cancel-settings">Annuler</button>
+        <button value="save" type="submit" class="btn-primary">Enregistrer</button>
+      </div>
     </form>
   </dialog>
 </body>

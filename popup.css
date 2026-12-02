@@ -718,3 +718,55 @@ dialog form {
   flex: 1;
   font-size: 12px;
 }
+
+/* AI Settings, Notes & Header Actions */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-note,
+.flashcard-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+#settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#ai-key-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#ai-key-group[hidden] {
+  display: none;
+}
+
+.settings-hint {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}

@@ -4,11 +4,22 @@ const formTitle = document.querySelector("#form-title");
 const wordInput = document.querySelector("#word");
 const languageSelect = document.querySelector("#language");
 const translationInput = document.querySelector("#translation");
+const noteInput = document.querySelector("#note");
+const autoFillButton = document.querySelector("#auto-fill");
 const sentenceInput = document.querySelector("#sentence");
 const linkInput = document.querySelector("#link");
 const captureButton = document.querySelector("#capture-page");
 const saveButton = form.querySelector('button[type="submit"]');
 const cancelEditButton = document.querySelector("#cancel-edit");
+const openSettingsButton = document.querySelector("#open-settings");
+const settingsDialog = document.querySelector("#settings-dialog");
+const settingsForm = document.querySelector("#settings-form");
+const aiProviderSelect = document.querySelector("#ai-provider");
+const aiTargetLangSelect = document.querySelector("#ai-target-lang");
+const aiKeyGroup = document.querySelector("#ai-key-group");
+const aiApiKeyInput = document.querySelector("#ai-api-key");
+const aiModelInput = document.querySelector("#ai-model");
+const cancelSettingsButton = document.querySelector("#cancel-settings");
 const feedback = document.querySelector(".feedback");
 const viewButtons = document.querySelectorAll("[data-view]");
 const reviewPanel = document.querySelector("#review-panel");
@@ -146,6 +157,13 @@ function createWordElement(entry) {
     item.append(translation);
   }
 
+  if (entry.note) {
+    const note = document.createElement("p");
+    note.className = "card-note";
+    note.textContent = entry.note;
+    item.append(note);
+  }
+
   if (entry.sentence) {
     const sentence = document.createElement("p");
     sentence.className = "card-sentence";
@@ -199,7 +217,7 @@ function renderList() {
       if (!status) return true;
       return status === "mastered" ? isWordMastered(entry) : !isWordMastered(entry);
     })
-    .filter(entry => !query || [entry.word, entry.translation, entry.sentence, entry.title, entry.link]
+    .filter(entry => !query || [entry.word, entry.translation, entry.note, entry.sentence, entry.title, entry.link]
       .some(value => normalizeSearch(value || "").includes(query)))
     .sort((a, b) => b.createdAt - a.createdAt);
 
@@ -311,6 +329,13 @@ function renderReview() {
     answer.append(missing);
   }
 
+  if (entry.note) {
+    const note = document.createElement("p");
+    note.className = "flashcard-note";
+    note.textContent = entry.note;
+    answer.append(note);
+  }
+
   if (entry.link && isWebLink(entry.link)) {
     const link = document.createElement("a");
     link.className = "card-link";
@@ -381,6 +406,7 @@ function startEdit(entry) {
   wordInput.value = entry.word || "";
   languageSelect.value = entry.language || "Anglais";
   translationInput.value = entry.translation || "";
+  noteInput.value = entry.note || "";
   sentenceInput.value = entry.sentence || "";
   linkInput.value = entry.link || "";
 
@@ -468,6 +494,7 @@ form.addEventListener("submit", async event => {
 
   const word = wordInput.value.trim();
   const translation = translationInput.value.trim();
+  const note = noteInput.value.trim();
   const sentence = sentenceInput.value.trim();
   const link = linkInput.value.trim();
 
@@ -489,6 +516,7 @@ form.addEventListener("submit", async event => {
         word,
         language: languageSelect.value,
         translation,
+        note,
         sentence,
         link,
         title: link === existing.link ? existing.title : capturedPageTitle
@@ -497,6 +525,7 @@ form.addEventListener("submit", async event => {
         word,
         language: languageSelect.value,
         translation,
+        note,
         sentence,
         title: capturedPageTitle,
         link
@@ -557,13 +586,14 @@ function escapeCsvCell(value) {
 function exportCsv() {
   if (words.size === 0) return;
   const rows = [
-    ["Mot", "Traduction", "Phrase de contexte", "Langue", "Lien"].map(escapeCsvCell).join(",")
+    ["Mot", "Traduction", "Note", "Phrase de contexte", "Langue", "Lien"].map(escapeCsvCell).join(",")
   ];
   const entries = [...words.values()].sort((a, b) => b.createdAt - a.createdAt);
   for (const entry of entries) {
     rows.push([
       entry.word,
       entry.translation,
+      entry.note || "",
       entry.sentence,
       entry.language,
       entry.link
@@ -572,6 +602,84 @@ function exportCsv() {
   downloadFile("vocabulaire-contexte.csv", `\uFEFF${rows.join("\r\n")}`, "text/csv;charset=utf-8");
   feedback.textContent = "Export CSV téléchargé.";
 }
+
+function updateKeyGroupVisibility() {
+  const provider = aiProviderSelect.value;
+  aiKeyGroup.hidden = provider === "free";
+  aiModelInput.placeholder = provider === "groq" ? "llama-3.1-8b-instant" : "gemini-2.5-flash";
+}
+
+aiProviderSelect.addEventListener("change", updateKeyGroupVisibility);
+
+openSettingsButton.addEventListener("click", async () => {
+  const settings = await getAiSettings();
+  aiProviderSelect.value = settings.provider || "free";
+  aiTargetLangSelect.value = settings.targetLang || "fr";
+  aiApiKeyInput.value = settings.apiKey || "";
+  aiModelInput.value = settings.model || "";
+  updateKeyGroupVisibility();
+  settingsDialog.showModal();
+});
+
+cancelSettingsButton.addEventListener("click", () => {
+  settingsDialog.close("cancel");
+});
+
+settingsForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  await saveAiSettings({
+    provider: aiProviderSelect.value,
+    targetLang: aiTargetLangSelect.value,
+    apiKey: aiApiKeyInput.value,
+    model: aiModelInput.value
+  });
+  settingsDialog.close("save");
+  feedback.textContent = "Réglages IA enregistrés.";
+});
+
+autoFillButton.addEventListener("click", async () => {
+  const word = wordInput.value.trim();
+  if (!word) {
+    wordInput.setCustomValidity("Saisis d'abord un mot ou une expression.");
+    wordInput.reportValidity();
+    return;
+  }
+
+  autoFillButton.disabled = true;
+  const previousLabel = autoFillButton.textContent;
+  autoFillButton.textContent = "Analyse…";
+  try {
+    const langCodeMap = {
+      Anglais: "en",
+      Espagnol: "es",
+      Allemand: "de",
+      Français: "fr",
+      Autre: ""
+    };
+    const response = await chrome.runtime.sendMessage({
+      type: "analyze-vocab",
+      word,
+      sentence: sentenceInput.value.trim(),
+      langCode: langCodeMap[languageSelect.value] ?? ""
+    });
+
+    if (response?.ok && response.result) {
+      const { translation, note, example, language, providerLabel, warning } = response.result;
+      if (translation) translationInput.value = translation;
+      if (note) noteInput.value = note;
+      if (!sentenceInput.value.trim() && example) sentenceInput.value = example;
+      if (language) languageSelect.value = language;
+      feedback.textContent = warning || `Champs pré-remplis (${providerLabel || "API"}).`;
+    } else {
+      feedback.textContent = "Impossible d’analyser ce mot.";
+    }
+  } catch {
+    feedback.textContent = "Erreur lors de l’appel à l’API.";
+  } finally {
+    autoFillButton.textContent = previousLabel;
+    autoFillButton.disabled = false;
+  }
+});
 
 function exportJson() {
   if (words.size === 0) return;
