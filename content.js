@@ -615,7 +615,7 @@
 
     previewWord.textContent = currentCapture.word;
     previewWord.title = currentCapture.word;
-    previewBadge.textContent = result?.providerLabel || "IA requise";
+    previewBadge.textContent = result?.providerLabel || (needsApiKey ? "IA requise" : "Erreur IA");
     previewLang.value = result?.language || "Anglais";
     previewTranslation.value = result?.translation || "";
     previewNote.value = result?.note || "";
