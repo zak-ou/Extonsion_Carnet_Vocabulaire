@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Carnet de vocabulaire",
+  "version": "0.1.0",
+  "description": "Enregistrez des mots avec leur phrase de contexte et révisez-les par flashcards.",
+  "permissions": ["storage", "activeTab"],
+  "action": {
+    "default_title": "Carnet de vocabulaire",
+    "default_popup": "popup.html"
+  }
+}
