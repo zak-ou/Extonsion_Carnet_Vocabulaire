@@ -3,7 +3,17 @@
   "name": "Carnet de vocabulaire",
   "version": "0.1.0",
   "description": "Enregistrez des mots avec leur phrase de contexte et révisez-les par flashcards.",
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "contextMenus", "alarms"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_title": "Carnet de vocabulaire",
     "default_popup": "popup.html"
