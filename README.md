@@ -16,7 +16,7 @@ Extension Chrome (Manifest V3) pilotée par **l'IA** pour capturer des mots ou e
 - **Analyse & traduction obligatoirement par l'IA** :
   - À chaque sélection sur une page Web (`http://*/*` et `https://*/*`), la bulle flottante propose **`✨ Traduire (IA)`** (aperçu éditable pré-rempli avec traduction, langue détectée, nature + explication + synonymes et phrase de contexte) et **`+ Direct (IA)`** (traduit via l'IA et enregistre directement).
   - Menu contextuel au clic droit : *Traduire et ajouter avec l’IA*.
-  - Bouton **`✨ Auto`** dans le formulaire du popup pour analyser et pré-remplir n'importe quel mot saisi à la main.
+  - Fenêtre d'édition (`Modifier`) dans le popup avec bouton **`✨ Auto IA`** pour retoucher un mot déjà capturé.
 - **Révision par flashcards (répétition espacée)** :
   - Onglet **Réviser** affichant les mots à revoir aujourd'hui avec le mot mis en évidence dans sa phrase de contexte.
   - Révélation de la réponse (traduction, explication/synonymes, lien source), puis choix **À revoir** ou **Connu** (`1 j → 3 j → 7 j → 14 j → 30 j`).
@@ -32,4 +32,4 @@ Extension Chrome (Manifest V3) pilotée par **l'IA** pour capturer des mots ou e
 1. Ouvrir `chrome://extensions` dans Chrome (ou `edge://extensions` dans Edge).
 2. Activer le **Mode développeur**.
 3. Cliquer sur **Charger l'extension non empaquetée** et sélectionner `extension_Carnet_vocabulaire`.
-4. Cliquer sur **`IA`** en haut du popup pour coller ta clé API gratuite (ex. Google AI Studio).
+4. Cliquer sur **`⚙ Réglages IA`** en haut du popup pour coller ta clé API gratuite (ex. Google AI Studio).

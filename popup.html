@@ -16,67 +16,10 @@
         <span class="brand-mark" aria-hidden="true">V</span>
         <h1>Vocabulaire</h1>
       </div>
-      <div class="topbar-actions">
-        <button id="open-settings" type="button" title="Réglages API / IA">IA</button>
-        <button id="toggle-form" class="btn-primary" type="button" aria-expanded="false" aria-controls="word-form">
-          + Ajouter un mot
-        </button>
-      </div>
+      <button id="open-settings" type="button" title="Réglages API / IA">⚙ Réglages IA</button>
     </header>
 
     <p class="feedback" role="status"></p>
-
-    <form id="word-form" aria-labelledby="form-title" hidden>
-      <div class="form-header">
-        <h2 id="form-title">Nouveau mot</h2>
-        <button id="capture-page" class="btn-ghost" type="button">Capturer la page</button>
-      </div>
-
-      <div class="form-row-equal">
-        <div class="field">
-          <label for="word">Mot / Expression <span class="hint">(obligatoire)</span></label>
-          <input id="word" name="word" required placeholder="workaround">
-        </div>
-        <div class="field">
-          <label for="language">Langue</label>
-          <select id="language" name="language">
-            <option selected>Anglais</option>
-            <option>Espagnol</option>
-            <option>Allemand</option>
-            <option>Français</option>
-            <option>Autre</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="field">
-        <div class="label-row">
-          <label for="translation">Traduction / Sens <span class="hint">(facultatif)</span></label>
-          <button id="auto-fill" class="btn-ghost" type="button">✨ Auto</button>
-        </div>
-        <input id="translation" name="translation" placeholder="solution de contournement">
-      </div>
-
-      <div class="field">
-        <label for="note">Note / Définition <span class="hint">(facultative)</span></label>
-        <textarea id="note" name="note" rows="2" placeholder="Nature du mot, nuance ou explication…"></textarea>
-      </div>
-
-      <div class="field">
-        <label for="sentence">Phrase de contexte <span class="hint">(facultative)</span></label>
-        <textarea id="sentence" name="sentence" rows="2" placeholder="We added a temporary workaround until the bug is fixed."></textarea>
-      </div>
-
-      <div class="field">
-        <label for="link">Lien source <span class="hint">(facultatif)</span></label>
-        <input id="link" name="link" type="url" placeholder="https://…">
-      </div>
-
-      <div class="form-actions">
-        <button type="submit" class="btn-primary" disabled>Enregistrer</button>
-        <button id="cancel-edit" type="button" hidden>Annuler</button>
-      </div>
-    </form>
 
     <nav class="view-switch" aria-label="Vues du carnet">
       <button type="button" aria-pressed="true" data-view="review">
@@ -126,6 +69,57 @@
       </div>
     </section>
   </main>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <h2 id="edit-title">Modifier le mot</h2>
+    <p id="edit-feedback" class="feedback" role="status"></p>
+    <form id="word-form" method="dialog">
+      <div class="form-row-equal">
+        <div class="field">
+          <label for="word">Mot / Expression <span class="hint">(obligatoire)</span></label>
+          <input id="word" name="word" required>
+        </div>
+        <div class="field">
+          <label for="language">Langue</label>
+          <select id="language" name="language">
+            <option>Anglais</option>
+            <option>Espagnol</option>
+            <option>Allemand</option>
+            <option>Français</option>
+            <option>Autre</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-row">
+          <label for="translation">Traduction / Sens</label>
+          <button id="auto-fill" class="btn-ghost" type="button">✨ Auto IA</button>
+        </div>
+        <input id="translation" name="translation" placeholder="Traduction…">
+      </div>
+
+      <div class="field">
+        <label for="note">Explication &amp; Synonymes</label>
+        <textarea id="note" name="note" rows="2"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="sentence">Phrase de contexte</label>
+        <textarea id="sentence" name="sentence" rows="2"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="link">Lien source</label>
+        <input id="link" name="link" type="url" placeholder="https://…">
+      </div>
+
+      <div class="dialog-actions">
+        <button id="cancel-edit" type="button">Annuler</button>
+        <button type="submit" class="btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-message">
     <h2 id="delete-title">Supprimer ce mot ?</h2>

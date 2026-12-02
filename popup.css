@@ -212,13 +212,6 @@ button.btn-primary:hover:not(:disabled) {
   background: var(--accent-primary-hover);
 }
 
-button.btn-primary.is-open {
-  border-color: var(--border);
-  background: var(--btn-secondary-bg);
-  color: var(--text);
-  font-weight: 500;
-}
-
 button.btn-ghost {
   padding: 3px 10px;
   color: var(--accent-link);
@@ -262,29 +255,6 @@ button:disabled {
 
 .feedback:empty {
   display: none;
-}
-
-#word-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-#word-form[hidden] {
-  display: none;
-}
-
-.form-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-muted);
 }
 
 .form-row-equal {
@@ -741,20 +711,15 @@ dialog form {
   line-height: 1.45;
 }
 
+#word-form,
 #settings-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-#ai-key-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-#ai-key-group[hidden] {
-  display: none;
+#edit-dialog {
+  width: min(368px, calc(100vw - 24px));
 }
 
 .settings-hint {

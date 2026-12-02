@@ -1,6 +1,6 @@
+const editDialog = document.querySelector("#edit-dialog");
 const form = document.querySelector("#word-form");
-const toggleFormButton = document.querySelector("#toggle-form");
-const formTitle = document.querySelector("#form-title");
+const editFeedback = document.querySelector("#edit-feedback");
 const wordInput = document.querySelector("#word");
 const languageSelect = document.querySelector("#language");
 const translationInput = document.querySelector("#translation");
@@ -8,7 +8,6 @@ const noteInput = document.querySelector("#note");
 const autoFillButton = document.querySelector("#auto-fill");
 const sentenceInput = document.querySelector("#sentence");
 const linkInput = document.querySelector("#link");
-const captureButton = document.querySelector("#capture-page");
 const saveButton = form.querySelector('button[type="submit"]');
 const cancelEditButton = document.querySelector("#cancel-edit");
 const openSettingsButton = document.querySelector("#open-settings");
@@ -44,7 +43,6 @@ let activeView = "review";
 let listMessage = "Chargement du carnet…";
 let editingId = null;
 let deletingId = null;
-let capturedPageTitle = "";
 let freePracticeMode = false;
 let freePracticeCursor = 0;
 let revealedCardId = null;
@@ -57,22 +55,6 @@ languageFilter.addEventListener("change", renderList);
 statusFilter.addEventListener("change", renderList);
 exportCsvButton.addEventListener("click", exportCsv);
 exportJsonButton.addEventListener("click", exportJson);
-
-toggleFormButton.addEventListener("click", () => {
-  if (form.hidden) {
-    setFormOpen(true);
-    wordInput.focus();
-  } else {
-    resetForm({ close: true });
-  }
-});
-
-function setFormOpen(open) {
-  form.hidden = !open;
-  toggleFormButton.setAttribute("aria-expanded", String(open));
-  toggleFormButton.classList.toggle("is-open", open);
-  toggleFormButton.textContent = open ? "Fermer" : "+ Ajouter un mot";
-}
 
 function showView(view) {
   activeView = view;
@@ -88,6 +70,7 @@ function clearValidation() {
   wordInput.setCustomValidity("");
   linkInput.setCustomValidity("");
   feedback.textContent = "";
+  editFeedback.textContent = "";
 }
 
 function renderHighlightedSentence(container, sentence, word) {
@@ -226,7 +209,7 @@ function renderList() {
   exportBar.hidden = words.size === 0;
   const noResults = query || language || status
     ? "Aucun mot ne correspond aux filtres."
-    : "Aucun mot enregistré.";
+    : "Aucun mot capturé. Sélectionne un mot sur une page Web pour l'enregistrer avec l'IA.";
   listEmptyMessage.textContent = cardList.hidden ? listMessage || noResults : "";
   listEmptyMessage.hidden = !cardList.hidden;
 }
@@ -235,7 +218,7 @@ function renderReview() {
   if (words.size === 0) {
     freePracticeMode = false;
     flashcardStage.replaceChildren();
-    reviewEmptyMessage.textContent = listMessage || "Ajoute des mots pour commencer tes révisions.";
+    reviewEmptyMessage.textContent = listMessage || "Sélectionne un mot sur une page Web et clique sur « ✨ Traduire (IA) » ou « + Direct (IA) ».";
     reviewEmptyMessage.hidden = false;
     return;
   }
@@ -396,13 +379,7 @@ function renderAll() {
 }
 
 function startEdit(entry) {
-  setFormOpen(true);
   editingId = entry.id;
-  capturedPageTitle = entry.title || "";
-  formTitle.textContent = "Modifier le mot";
-  captureButton.hidden = true;
-  cancelEditButton.hidden = false;
-
   wordInput.value = entry.word || "";
   languageSelect.value = entry.language || "Anglais";
   translationInput.value = entry.translation || "";
@@ -411,19 +388,15 @@ function startEdit(entry) {
   linkInput.value = entry.link || "";
 
   clearValidation();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  editDialog.showModal();
   wordInput.focus();
 }
 
-function resetForm({ close = false } = {}) {
+function resetEditDialog() {
   editingId = null;
-  capturedPageTitle = "";
   form.reset();
   clearValidation();
-  formTitle.textContent = "Nouveau mot";
-  captureButton.hidden = false;
-  cancelEditButton.hidden = true;
-  if (close) setFormOpen(false);
+  if (editDialog.open) editDialog.close();
 }
 
 async function runMutation(action, errorMessage) {
@@ -454,43 +427,27 @@ deleteDialog.addEventListener("close", () => {
   return runMutation(async () => {
     await chrome.storage.local.remove(vocabKeyPrefix + id);
     words.delete(id);
-    if (editingId === id) resetForm({ close: true });
+    if (editingId === id) resetEditDialog();
     renderAll();
     feedback.textContent = "Mot supprimé.";
   }, "Impossible de supprimer ce mot. Réessaie.");
 });
 
-form.addEventListener("input", clearValidation);
-
-captureButton.addEventListener("click", async () => {
-  captureButton.disabled = true;
-  try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (editingId !== null) return;
-    if (!isWebLink(tab?.url)) {
-      feedback.textContent = "Ouvre une page Web en HTTP ou HTTPS pour la capturer.";
-      return;
-    }
-
-    capturedPageTitle = tab.title?.trim() || "";
-    linkInput.value = tab.url;
-    clearValidation();
-    wordInput.focus();
-  } catch {
-    feedback.textContent = "Impossible de capturer la page.";
-  } finally {
-    captureButton.disabled = false;
-  }
+editDialog.addEventListener("close", () => {
+  editingId = null;
+  form.reset();
+  editFeedback.textContent = "";
 });
 
+form.addEventListener("input", clearValidation);
+
 cancelEditButton.addEventListener("click", () => {
-  resetForm({ close: true });
-  toggleFormButton.focus();
+  resetEditDialog();
 });
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (saveButton.disabled) return;
+  if (saveButton.disabled || !editingId) return;
 
   const word = wordInput.value.trim();
   const translation = translationInput.value.trim();
@@ -510,34 +467,28 @@ form.addEventListener("submit", async event => {
   }
 
   const existing = words.get(editingId);
-  const entry = existing
-    ? {
-        ...existing,
-        word,
-        language: languageSelect.value,
-        translation,
-        note,
-        sentence,
-        link,
-        title: link === existing.link ? existing.title : capturedPageTitle
-      }
-    : newWord({
-        word,
-        language: languageSelect.value,
-        translation,
-        note,
-        sentence,
-        title: capturedPageTitle,
-        link
-      });
+  if (!existing) {
+    resetEditDialog();
+    return;
+  }
+
+  const entry = {
+    ...existing,
+    word,
+    language: languageSelect.value,
+    translation,
+    note,
+    sentence,
+    link
+  };
 
   await runMutation(async () => {
     await writeWord(entry);
     words.set(entry.id, entry);
-    resetForm({ close: true });
-    showView("list");
-    feedback.textContent = existing ? "Modifications enregistrées." : "Mot enregistré dans le carnet.";
-  }, "Impossible d’enregistrer le mot. Réessaie.");
+    resetEditDialog();
+    renderAll();
+    feedback.textContent = "Modifications enregistrées.";
+  }, "Impossible d’enregistrer les modifications.");
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -560,8 +511,6 @@ async function loadWords() {
       if (key.startsWith(vocabKeyPrefix)) words.set(entry.id, entry);
     }
     listMessage = "";
-    saveButton.disabled = false;
-    if (words.size === 0) setFormOpen(true);
   } catch {
     listMessage = "Impossible de charger le carnet.";
   }
@@ -684,15 +633,16 @@ autoFillButton.addEventListener("click", async () => {
       if (note) noteInput.value = note;
       if (!sentenceInput.value.trim() && example) sentenceInput.value = example;
       if (language) languageSelect.value = language;
-      feedback.textContent = `Analyse IA terminée (${providerLabel}).`;
+      editFeedback.textContent = `Analyse IA terminée (${providerLabel}).`;
     } else if (response?.needsApiKey) {
+      resetEditDialog();
       feedback.textContent = response.error || "Configure ta clé API IA.";
       await openSettingsModal();
     } else {
-      feedback.textContent = response?.error || "Impossible d’analyser ce mot avec l’IA.";
+      editFeedback.textContent = response?.error || "Impossible d’analyser ce mot avec l’IA.";
     }
   } catch {
-    feedback.textContent = "Erreur lors de l’appel à l’IA.";
+    editFeedback.textContent = "Erreur lors de l’appel à l’IA.";
   } finally {
     autoFillButton.textContent = previousLabel;
     autoFillButton.disabled = false;
