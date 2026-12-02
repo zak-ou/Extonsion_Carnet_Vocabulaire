@@ -9,8 +9,13 @@ const DEFAULT_AI_SETTINGS = {
 const PROVIDER_DEFAULTS = {
   gemini: {
     label: "Gemini",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     keyUrl: "https://aistudio.google.com/apikey"
+  },
+  vertex: {
+    label: "Vertex AI Express",
+    defaultModel: "gemini-2.5-flash",
+    keyUrl: "https://console.cloud.google.com/vertex-ai/express-mode"
   },
   groq: {
     label: "Groq",
@@ -140,15 +145,17 @@ function normalizeLlmResult(parsed, fallbackLangCode, providerLabel, model) {
 }
 
 async function analyzeWithGemini(payload, settings) {
-  const model = settings.model || PROVIDER_DEFAULTS.gemini.defaultModel;
-  const isExpressKey = settings.apiKey.startsWith("AQ.");
-  const baseUrl = isExpressKey
+  const provider = PROVIDER_DEFAULTS[settings.provider];
+  const model = settings.model || provider.defaultModel;
+  const url = settings.provider === "vertex"
     ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`
     : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const url = `${baseUrl}?key=${encodeURIComponent(settings.apiKey)}`;
   const data = await fetchJsonWithTimeout(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": settings.apiKey
+    },
     body: JSON.stringify({
       contents: [{ parts: [{ text: buildLlmPrompt(payload, settings.targetLang) }] }],
       generationConfig: {
@@ -156,11 +163,22 @@ async function analyzeWithGemini(payload, settings) {
         responseMimeType: "application/json"
       }
     })
+  }).catch(error => {
+    if (!error.status) throw error;
+    const detail = error.message.replaceAll(settings.apiKey, "[clé masquée]");
+    error.message = `${provider.label} (HTTP ${error.status}) : ${detail}`;
+    error.needsApiKey = error.status === 401 || error.status === 403 ||
+      (error.status === 400 && /API key.*not valid/i.test(detail));
+    throw error;
   });
 
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  const rawText = data?.candidates?.[0]?.content?.parts
+    ?.filter(part => !part.thought).map(part => part.text || "").join("");
+  if (!rawText?.trim()) throw new Error(`${provider.label} n’a renvoyé aucune traduction.`);
   const parsed = extractJsonObject(rawText);
-  return normalizeLlmResult(parsed, payload.langCode, PROVIDER_DEFAULTS.gemini.label, model);
+  const result = normalizeLlmResult(parsed, payload.langCode, provider.label, model);
+  if (!result.translation) throw new Error(`${provider.label} n’a renvoyé aucune traduction.`);
+  return result;
 }
 
 async function analyzeWithOpenAiCompatible(endpoint, extraHeaders, providerKey, payload, settings) {
@@ -202,7 +220,7 @@ async function analyzeSelection({ word, sentence = "", langCode = "" }) {
 
   const payload = { word: cleanWord, sentence: sentence.trim(), langCode };
 
-  if (settings.provider === "gemini") {
+  if (settings.provider === "gemini" || settings.provider === "vertex") {
     return analyzeWithGemini(payload, settings);
   }
   if (settings.provider === "groq") {
