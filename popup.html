@@ -80,6 +80,31 @@
     </section>
 
     <section id="list-panel" aria-label="Liste du vocabulaire" hidden>
+      <div class="filters" role="group" aria-label="Filtres du carnet">
+        <div class="field filter-search">
+          <label for="search">Rechercher</label>
+          <input id="search" type="search" placeholder="Mot, traduction, phrase…">
+        </div>
+        <div class="field">
+          <label for="language-filter">Langue</label>
+          <select id="language-filter">
+            <option value="">Toutes</option>
+            <option>Anglais</option>
+            <option>Espagnol</option>
+            <option>Allemand</option>
+            <option>Français</option>
+            <option>Autre</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="status-filter">Statut</label>
+          <select id="status-filter">
+            <option value="">Tous</option>
+            <option value="learning">À revoir</option>
+            <option value="mastered">Maîtrisé</option>
+          </select>
+        </div>
+      </div>
       <p class="empty">Chargement du carnet…</p>
       <ul class="cards" aria-label="Mots enregistrés" hidden></ul>
     </section>

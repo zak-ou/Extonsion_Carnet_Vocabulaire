@@ -15,6 +15,9 @@ const reviewPanel = document.querySelector("#review-panel");
 const listPanel = document.querySelector("#list-panel");
 const listEmptyMessage = listPanel.querySelector(".empty");
 const cardList = listPanel.querySelector(".cards");
+const searchInput = document.querySelector("#search");
+const languageFilter = document.querySelector("#language-filter");
+const statusFilter = document.querySelector("#status-filter");
 const dueCountBadge = document.querySelector('[data-count="due"]');
 const totalCountBadge = document.querySelector('[data-count="total"]');
 const deleteDialog = document.querySelector("#delete-dialog");
@@ -30,6 +33,9 @@ let capturedPageTitle = "";
 for (const button of viewButtons) {
   button.addEventListener("click", () => showView(button.dataset.view));
 }
+searchInput.addEventListener("input", renderList);
+languageFilter.addEventListener("change", renderList);
+statusFilter.addEventListener("change", renderList);
 
 toggleFormButton.addEventListener("click", () => {
   if (form.hidden) {
@@ -168,11 +174,31 @@ function updateCounts() {
   totalCountBadge.textContent = String(words.size);
 }
 
+function normalizeSearch(value) {
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
 function renderList() {
-  const entries = [...words.values()].sort((a, b) => b.createdAt - a.createdAt);
+  const query = normalizeSearch(searchInput.value.trim());
+  const language = languageFilter.value;
+  const status = statusFilter.value;
+
+  const entries = [...words.values()]
+    .filter(entry => !language || (entry.language || "Autre") === language)
+    .filter(entry => {
+      if (!status) return true;
+      return status === "mastered" ? isWordMastered(entry) : !isWordMastered(entry);
+    })
+    .filter(entry => !query || [entry.word, entry.translation, entry.sentence, entry.title, entry.link]
+      .some(value => normalizeSearch(value || "").includes(query)))
+    .sort((a, b) => b.createdAt - a.createdAt);
+
   cardList.replaceChildren(...entries.map(createWordElement));
   cardList.hidden = entries.length === 0;
-  listEmptyMessage.textContent = cardList.hidden ? listMessage || "Aucun mot enregistré." : "";
+  const noResults = query || language || status
+    ? "Aucun mot ne correspond aux filtres."
+    : "Aucun mot enregistré.";
+  listEmptyMessage.textContent = cardList.hidden ? listMessage || noResults : "";
   listEmptyMessage.hidden = !cardList.hidden;
 }
 
