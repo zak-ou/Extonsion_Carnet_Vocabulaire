@@ -557,7 +557,7 @@ function updateProviderFields() {
   const info = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.gemini;
   aiKeyLink.href = info.keyUrl;
   aiModelInput.placeholder = info.defaultModel;
-  aiApiKeyInput.placeholder = provider === "groq" ? "gsk_…" : provider === "openrouter" ? "sk-or-…" : "AIza…";
+  aiApiKeyInput.placeholder = provider === "groq" ? "gsk_…" : provider === "openrouter" ? "sk-or-…" : "Clé API Google";
 }
 
 async function openSettingsModal() {

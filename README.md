@@ -4,7 +4,7 @@ Extension Chrome (Manifest V3) pilotée par **l'IA** pour capturer des mots ou e
 
 ## Modèles IA gratuits supportés
 
-- **Google Gemini (`gemini-2.5-flash`) — Recommandé** : meilleur rapport qualité / rapidité / quota gratuit pour la traduction en contexte et les explications multilingues.
+- **Google Gemini (`gemini-3.5-flash-lite`) — Recommandé** : traduction en contexte et explications multilingues.
   - Clé API gratuite : [Google AI Studio](https://aistudio.google.com/apikey)
 - **Groq (`llama-3.3-70b-versatile`)** : inférence ultra-rapide avec quota gratuit quotidien.
   - Clé API gratuite : [Groq Console](https://console.groq.com/keys)

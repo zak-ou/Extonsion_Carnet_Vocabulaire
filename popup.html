@@ -136,7 +136,8 @@
       <div class="field">
         <label for="ai-provider">Fournisseur IA gratuit</label>
         <select id="ai-provider" name="provider">
-          <option value="gemini">Google Gemini — gemini-2.5-flash (Recommandé)</option>
+          <option value="gemini">Google Gemini — gemini-3.5-flash-lite (Recommandé)</option>
+          <option value="vertex">Google Cloud — Vertex AI Express</option>
           <option value="groq">Groq — llama-3.3-70b-versatile (Très rapide)</option>
           <option value="openrouter">OpenRouter — llama-3.3-70b-instruct:free</option>
         </select>
@@ -164,7 +165,7 @@
 
       <div class="field">
         <label for="ai-model">Modèle <span class="hint">(facultatif)</span></label>
-        <input id="ai-model" name="model" placeholder="gemini-2.5-flash">
+        <input id="ai-model" name="model" placeholder="gemini-3.5-flash-lite">
       </div>
 
       <div class="dialog-actions">
