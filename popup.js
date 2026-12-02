@@ -12,6 +12,8 @@ const cancelEditButton = document.querySelector("#cancel-edit");
 const feedback = document.querySelector(".feedback");
 const viewButtons = document.querySelectorAll("[data-view]");
 const reviewPanel = document.querySelector("#review-panel");
+const flashcardStage = document.querySelector("#flashcard-stage");
+const reviewEmptyMessage = document.querySelector("#review-empty");
 const listPanel = document.querySelector("#list-panel");
 const listEmptyMessage = listPanel.querySelector(".empty");
 const cardList = listPanel.querySelector(".cards");
@@ -29,6 +31,9 @@ let listMessage = "Chargement du carnet…";
 let editingId = null;
 let deletingId = null;
 let capturedPageTitle = "";
+let freePracticeMode = false;
+let freePracticeCursor = 0;
+let revealedCardId = null;
 
 for (const button of viewButtons) {
   button.addEventListener("click", () => showView(button.dataset.view));
@@ -202,15 +207,161 @@ function renderList() {
   listEmptyMessage.hidden = !cardList.hidden;
 }
 
+function renderReview() {
+  if (words.size === 0) {
+    freePracticeMode = false;
+    flashcardStage.replaceChildren();
+    reviewEmptyMessage.textContent = listMessage || "Ajoute des mots pour commencer tes révisions.";
+    reviewEmptyMessage.hidden = false;
+    return;
+  }
+
+  const now = Date.now();
+  const dueEntries = [...words.values()]
+    .filter(entry => isWordDue(entry, now))
+    .sort((a, b) => (a.nextReviewAt ?? 0) - (b.nextReviewAt ?? 0));
+
+  let queue = dueEntries;
+  if (dueEntries.length === 0 && !freePracticeMode) {
+    flashcardStage.replaceChildren();
+    reviewEmptyMessage.textContent = "";
+    const summary = document.createElement("p");
+    summary.style.margin = "0";
+    summary.textContent = "Tout est révisé pour aujourd'hui !";
+    const actionWrap = document.createElement("div");
+    actionWrap.className = "review-done-actions";
+    const practiceButton = document.createElement("button");
+    practiceButton.type = "button";
+    practiceButton.textContent = "Réviser tout le carnet";
+    practiceButton.addEventListener("click", () => {
+      freePracticeMode = true;
+      freePracticeCursor = 0;
+      revealedCardId = null;
+      renderReview();
+    });
+    actionWrap.append(practiceButton);
+    reviewEmptyMessage.append(summary, actionWrap);
+    reviewEmptyMessage.hidden = false;
+    return;
+  }
+
+  if (freePracticeMode) {
+    queue = [...words.values()].sort((a, b) => (a.nextReviewAt ?? 0) - (b.nextReviewAt ?? 0));
+    if (freePracticeCursor >= queue.length) {
+      freePracticeMode = false;
+      revealedCardId = null;
+      renderReview();
+      return;
+    }
+  }
+
+  const index = freePracticeMode ? freePracticeCursor : 0;
+  const entry = queue[index];
+  reviewEmptyMessage.hidden = true;
+
+  const card = document.createElement("article");
+  card.className = "flashcard";
+
+  const meta = document.createElement("div");
+  meta.className = "flashcard-meta";
+  const progress = document.createElement("span");
+  progress.textContent = freePracticeMode
+    ? `Révision libre · ${index + 1} / ${queue.length}`
+    : `${queue.length} mot${queue.length > 1 ? "s" : ""} à réviser`;
+
+  const langBadge = document.createElement("span");
+  langBadge.className = "lang-badge";
+  langBadge.dataset.lang = entry.language || "Autre";
+  langBadge.textContent = entry.language || "Autre";
+  meta.append(progress, langBadge);
+
+  const wordHeading = document.createElement("h2");
+  wordHeading.className = "flashcard-word";
+  wordHeading.textContent = entry.word;
+
+  card.append(meta, wordHeading);
+
+  if (entry.sentence) {
+    const sentence = document.createElement("p");
+    sentence.className = "card-sentence";
+    renderHighlightedSentence(sentence, entry.sentence, entry.word);
+    card.append(sentence);
+  }
+
+  const isRevealed = revealedCardId === entry.id;
+  const answer = document.createElement("div");
+  answer.className = "flashcard-answer";
+  answer.hidden = !isRevealed;
+
+  if (entry.translation) {
+    const translation = document.createElement("p");
+    translation.className = "flashcard-translation";
+    translation.textContent = entry.translation;
+    answer.append(translation);
+  } else {
+    const missing = document.createElement("p");
+    missing.className = "flashcard-missing";
+    missing.textContent = "Aucune traduction enregistrée.";
+    answer.append(missing);
+  }
+
+  if (entry.link && isWebLink(entry.link)) {
+    const link = document.createElement("a");
+    link.className = "card-link";
+    link.href = entry.link;
+    link.textContent = entry.title || entry.link;
+    link.title = entry.link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    answer.append(link);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "flashcard-actions";
+
+  if (!isRevealed) {
+    const revealButton = document.createElement("button");
+    revealButton.type = "button";
+    revealButton.className = "btn-primary";
+    revealButton.textContent = "Voir la réponse";
+    revealButton.addEventListener("click", () => {
+      revealedCardId = entry.id;
+      renderReview();
+    });
+    const editButton = createAction("Modifier", () => startEdit(entry), "btn-edit-inline");
+    actions.append(revealButton, editButton);
+  } else {
+    const nextIndex = Math.min((entry.intervalIndex ?? -1) + 1, REVIEW_INTERVALS_DAYS.length - 1);
+    const nextDays = REVIEW_INTERVALS_DAYS[nextIndex];
+    const againButton = createAction("À revoir", () => submitReview(entry, false), "btn-requeue");
+    const knownButton = createAction(
+      `Connu (+${nextDays} j)`,
+      () => submitReview(entry, true),
+      "btn-primary"
+    );
+    const editButton = createAction("Modifier", () => startEdit(entry), "btn-edit-inline");
+    actions.append(againButton, knownButton, editButton);
+  }
+
+  card.append(answer, actions);
+  flashcardStage.replaceChildren(card);
+}
+
+async function submitReview(entry, remembered) {
+  const updated = scheduleReview(entry, remembered);
+  await runMutation(async () => {
+    await writeWord(updated);
+    words.set(updated.id, updated);
+    revealedCardId = null;
+    if (freePracticeMode) freePracticeCursor++;
+    renderAll();
+  }, "Impossible d’enregistrer la révision.");
+}
+
 function renderAll() {
   updateCounts();
   renderList();
-  const reviewEmpty = reviewPanel.querySelector(".empty");
-  if (reviewEmpty) {
-    reviewEmpty.textContent = words.size === 0
-      ? "Ajoute des mots pour commencer tes révisions."
-      : "Mode flashcards prêt à être activé.";
-  }
+  renderReview();
 }
 
 function startEdit(entry) {
