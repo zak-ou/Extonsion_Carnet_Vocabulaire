@@ -1,35 +1,47 @@
-# Carnet de vocabulaire en contexte
+# Carnet de vocabulaire
 
-Extension Chrome (Manifest V3) pilotée par **l'IA** pour capturer des mots ou expressions avec leur phrase réelle sur le Web, obtenir instantanément traduction contextuelle, nature grammaticale, explication et synonymes, puis réviser par flashcards à répétition espacée.
+Une extension Chrome qui traduit les mots sélectionnés sur une page web en tenant compte de leur phrase d’origine. Enregistre les mots qui t’intéressent, puis révise-les avec des flashcards.
 
-## Modèles IA gratuits supportés
+## Installation
 
-- **Google Gemini (`gemini-3.5-flash-lite`) — Recommandé** : traduction en contexte et explications multilingues.
-  - Clé API gratuite : [Google AI Studio](https://aistudio.google.com/apikey)
-- **Groq (`llama-3.3-70b-versatile`)** : inférence ultra-rapide avec quota gratuit quotidien.
-  - Clé API gratuite : [Groq Console](https://console.groq.com/keys)
-- **OpenRouter (`meta-llama/llama-3.3-70b-instruct:free`)** : accès unifié aux modèles `:free`.
-  - Clé API gratuite : [OpenRouter Keys](https://openrouter.ai/keys)
+1. Récupère le projet sur GitHub avec `git clone https://github.com/zak-ou/Extonsion_Carnet_Vocabulaire.git` ou **Code → Download ZIP**. Si tu as téléchargé le ZIP, décompresse-le.
+2. Ouvre `chrome://extensions` et active le **Mode développeur**.
+3. Clique sur **Charger l’extension non empaquetée** et sélectionne le dossier qui contient `manifest.json`.
+4. Ouvre **Carnet de vocabulaire** depuis le menu des extensions, puis clique sur **Réglages IA**.
 
-## Fonctionnalités
+## Configuration de la traduction
 
-- **Analyse & traduction obligatoirement par l'IA** :
-  - À chaque sélection sur une page Web (`http://*/*` et `https://*/*`), la bulle flottante propose **`✨ Traduire (IA)`** (aperçu éditable pré-rempli avec traduction, langue détectée, nature + explication + synonymes et phrase de contexte) et **`+ Direct (IA)`** (traduit via l'IA et enregistre directement).
-  - Menu contextuel au clic droit : *Traduire et ajouter avec l’IA*.
-  - Fenêtre d'édition (`Modifier`) dans le popup avec bouton **`✨ Auto IA`** pour retoucher un mot déjà capturé.
-- **Révision par flashcards (répétition espacée)** :
-  - Onglet **Réviser** affichant les mots à revoir aujourd'hui avec le mot mis en évidence dans sa phrase de contexte.
-  - Révélation de la réponse (traduction, explication/synonymes, lien source), puis choix **À revoir** ou **Connu** (`1 j → 3 j → 7 j → 14 j → 30 j`).
-  - Mode **Révision libre** lorsque tous les mots du jour ont été révisés.
-- **Carnet, filtres & export** :
-  - Recherche insensible aux accents et à la casse, filtres par langue et par statut (*À revoir* / *Maîtrisé*).
-  - **Export CSV (compatible Anki)** et **Export JSON**.
-- **Badge sur l'icône** : nombre de mots à réviser en permanence sur l'icône Chrome.
-- **Design GitHub Primer** : thèmes clair et sombre automatiques selon le navigateur (`prefers-color-scheme`).
+Pour commencer avec Gemini, crée une clé dans [Google AI Studio](https://aistudio.google.com/apikey). Dans **Réglages IA**, sélectionne **Google Gemini**, choisis la langue cible, colle ta clé et clique sur **Enregistrer**. Le champ **Modèle** est facultatif.
 
-## Installation (mode développeur)
+| Fournisseur | Modèle par défaut | Où obtenir une clé |
+| --- | --- | --- |
+| Google Gemini | `gemini-3.5-flash-lite` | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Vertex AI Express | `gemini-2.5-flash` | [Console Google Cloud](https://console.cloud.google.com/vertex-ai/express-mode) |
+| Groq | `llama-3.3-70b-versatile` | [Groq Console](https://console.groq.com/keys) |
+| OpenRouter | `meta-llama/llama-3.3-70b-instruct:free` | [OpenRouter](https://openrouter.ai/keys) |
 
-1. Ouvrir `chrome://extensions` dans Chrome (ou `edge://extensions` dans Edge).
-2. Activer le **Mode développeur**.
-3. Cliquer sur **Charger l'extension non empaquetée** et sélectionner `extension_Carnet_vocabulaire`.
-4. Cliquer sur **`⚙ Réglages IA`** en haut du popup pour coller ta clé API gratuite (ex. Google AI Studio).
+Choisis le fournisseur auprès duquel tu as créé ta clé. Les quotas et les modèles accessibles dépendent du fournisseur et de ton compte.
+
+## Traduire et enregistrer
+
+Sur une page web, sélectionne un mot ou une courte expression.
+
+- **Traduire (IA)** ouvre un aperçu avec la traduction, l’explication, la nature grammaticale et les synonymes renvoyés par le modèle. Vérifie ou modifie la fiche avant de cliquer sur **Enregistrer**.
+- **+ Direct (IA)** traduit et ajoute directement le mot au carnet. La bulle affiche **✓ Enregistré (IA)** quand l’ajout réussit.
+- Le menu du clic droit propose aussi **Traduire et ajouter avec l’IA**.
+
+Dans le carnet, le bouton **Capture active / Capture en pause** contrôle l’affichage de la bulle et de l’option du clic droit. Tu peux continuer à consulter et réviser tes fiches pendant la pause.
+
+## Réviser et exporter
+
+- **Réviser** affiche les flashcards arrivées à échéance. Après avoir révélé la réponse, choisis si tu connais le mot ou si tu veux le revoir. Les révisions réussies espacent les rappels de 1, 3, 7, 14 puis 30 jours.
+- **Carnet** permet de rechercher, filtrer et modifier les fiches. Le bouton **Auto IA** aide à compléter une fiche existante.
+- **Exporter CSV (Anki)** et **Exporter JSON** permettent de récupérer une copie de tes fiches. Cette version propose l’export dans les deux formats.
+
+## Données et mise à jour
+
+Les fiches, les réglages et la clé API sont stockés localement dans le profil Chrome. Lorsque tu demandes une traduction, le fournisseur choisi reçoit le texte sélectionné et la phrase de contexte si elle a été récupérée.
+
+Pour appliquer une modification du code en conservant le carnet, clique sur **Recharger** (↻) dans `chrome://extensions`, puis actualise la page où tu sélectionnes le mot. Si la bulle ne s’affiche pas, vérifie que le carnet indique **Capture active**.
+
+**Supprimer** l’extension efface ses données locales. Exporte tes fiches avant toute désinstallation. Le carnet ne propose pas encore de bouton de réimportation.
