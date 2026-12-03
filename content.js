@@ -151,6 +151,7 @@
         color: #cf222e;
         font-size: 11.5px;
         line-height: 1.4;
+        overflow-wrap: anywhere;
       }
       .row {
         display: grid;
@@ -685,9 +686,9 @@
       }
     } catch {
       if (currentCapture !== capture) return;
-      analyzeButton.classList.add("error");
-      analyzeLabel.textContent = "Rechargez la page";
-      hideTimer = setTimeout(hideUI, 1200);
+      openPreviewPanel({
+        errorMessage: "Impossible de joindre l’extension. Actualisez la page, puis réessayez."
+      });
     }
   }
 
@@ -726,9 +727,9 @@
       }
     } catch {
       if (currentCapture !== capture) return;
-      directButton.classList.add("btn-primary", "error");
-      directLabel.textContent = "Rechargez la page";
-      hideTimer = setTimeout(hideUI, 1200);
+      openPreviewPanel({
+        errorMessage: "Impossible de joindre l’extension. Actualisez la page, puis réessayez."
+      });
     }
   }
 
