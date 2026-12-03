@@ -26,6 +26,17 @@
   let isPreviewOpen = false;
   let showTimer = null;
   let hideTimer = null;
+  let captureEnabled;
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local" || !changes[captureEnabledKey]) return;
+    captureEnabled = changes[captureEnabledKey].newValue !== false;
+    if (!captureEnabled) hideUI();
+  });
+
+  isCaptureEnabled().then(enabled => {
+    if (captureEnabled === undefined) captureEnabled = enabled;
+  }).catch(console.error);
 
   function ensureUI() {
     if (host) return;
@@ -469,10 +480,12 @@
     container.classList.remove("visible");
     compactBar.hidden = false;
     previewCard.hidden = true;
+    analyzeButton.hidden = false;
     analyzeButton.disabled = false;
     analyzeButton.classList.remove("saved", "error");
     analyzeLabel.textContent = "✨ Traduire (IA)";
     directButton.disabled = false;
+    directButton.classList.remove("btn-primary", "saved", "error");
     directLabel.textContent = "+ Direct (IA)";
     previewSaveButton.disabled = false;
     previewSaveButton.classList.remove("saved", "error");
@@ -551,7 +564,7 @@
   }
 
   function showBarForSelection() {
-    if (isBusy || isPreviewOpen) return;
+    if (!captureEnabled || isBusy || isPreviewOpen) return;
 
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
@@ -645,7 +658,8 @@
   async function handleAnalyzeClick(event) {
     event.preventDefault();
     event.stopPropagation();
-    if (isBusy || !currentCapture) return;
+    if (!captureEnabled || isBusy || !currentCapture) return;
+    const capture = currentCapture;
 
     isBusy = true;
     analyzeButton.disabled = true;
@@ -660,6 +674,7 @@
         langCode: currentCapture.langCode
       });
 
+      if (currentCapture !== capture) return;
       if (response?.ok && response.result) {
         openPreviewPanel({ result: response.result });
       } else {
@@ -669,6 +684,7 @@
         });
       }
     } catch {
+      if (currentCapture !== capture) return;
       analyzeButton.classList.add("error");
       analyzeLabel.textContent = "Rechargez la page";
       hideTimer = setTimeout(hideUI, 1200);
@@ -678,7 +694,8 @@
   async function handleDirectSaveClick(event) {
     event.preventDefault();
     event.stopPropagation();
-    if (isBusy || !currentCapture) return;
+    if (!captureEnabled || isBusy || !currentCapture) return;
+    const capture = currentCapture;
 
     isBusy = true;
     analyzeButton.disabled = true;
@@ -695,15 +712,12 @@
         link: window.location.href,
         autoAnalyze: true
       });
+      if (currentCapture !== capture) return;
       if (response?.ok) {
         analyzeButton.hidden = true;
         directButton.classList.add("btn-primary", "saved");
         directLabel.textContent = "✓ Enregistré (IA)";
-        hideTimer = setTimeout(() => {
-          analyzeButton.hidden = false;
-          directButton.classList.remove("btn-primary", "saved", "error");
-          hideUI();
-        }, 1100);
+        hideTimer = setTimeout(hideUI, 1100);
       } else {
         openPreviewPanel({
           errorMessage: response?.error || "Erreur IA.",
@@ -711,6 +725,7 @@
         });
       }
     } catch {
+      if (currentCapture !== capture) return;
       directButton.classList.add("btn-primary", "error");
       directLabel.textContent = "Rechargez la page";
       hideTimer = setTimeout(hideUI, 1200);
@@ -718,7 +733,8 @@
   }
 
   async function handlePreviewSave() {
-    if (isBusy || !currentCapture) return;
+    if (!captureEnabled || isBusy || !currentCapture) return;
+    const capture = currentCapture;
     isBusy = true;
     previewSaveButton.disabled = true;
     previewSaveButton.textContent = "Enregistrement…";
@@ -736,6 +752,7 @@
         link: window.location.href,
         autoAnalyze: false
       });
+      if (currentCapture !== capture) return;
       if (response?.ok) {
         previewSaveButton.classList.add("saved");
         previewSaveButton.textContent = "✓ Enregistré";
@@ -744,6 +761,7 @@
         previewSaveButton.textContent = "Impossible";
       }
     } catch {
+      if (currentCapture !== capture) return;
       previewSaveButton.classList.add("error");
       previewSaveButton.textContent = "Erreur";
     }
@@ -752,7 +770,7 @@
   }
 
   function scheduleSelectionCheck() {
-    if (isBusy || isPreviewOpen) return;
+    if (!captureEnabled || isBusy || isPreviewOpen) return;
     if (showTimer) clearTimeout(showTimer);
     showTimer = setTimeout(showBarForSelection, 15);
   }

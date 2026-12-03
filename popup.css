@@ -696,6 +696,10 @@ dialog form {
   gap: 6px;
 }
 
+#toggle-capture {
+  white-space: nowrap;
+}
+
 .label-row {
   display: flex;
   align-items: center;

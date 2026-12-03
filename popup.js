@@ -11,6 +11,8 @@ const linkInput = document.querySelector("#link");
 const saveButton = form.querySelector('button[type="submit"]');
 const cancelEditButton = document.querySelector("#cancel-edit");
 const openSettingsButton = document.querySelector("#open-settings");
+const toggleCaptureButton = document.querySelector("#toggle-capture");
+let captureEnabled;
 const settingsDialog = document.querySelector("#settings-dialog");
 const settingsForm = document.querySelector("#settings-form");
 const aiProviderSelect = document.querySelector("#ai-provider");
@@ -491,8 +493,30 @@ form.addEventListener("submit", async event => {
   }, "Impossible d’enregistrer les modifications.");
 });
 
+function renderCaptureToggle(enabled) {
+  captureEnabled = enabled;
+  toggleCaptureButton.setAttribute("aria-checked", String(enabled));
+  toggleCaptureButton.textContent = enabled ? "Capture active" : "Capture en pause";
+}
+
+toggleCaptureButton.addEventListener("click", async () => {
+  toggleCaptureButton.disabled = true;
+  try {
+    const enabled = !captureEnabled;
+    await chrome.storage.local.set({ [captureEnabledKey]: enabled });
+    renderCaptureToggle(await isCaptureEnabled());
+  } catch {
+    feedback.textContent = "Impossible de modifier l’état de la capture.";
+  } finally {
+    toggleCaptureButton.disabled = false;
+  }
+});
+
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local") return;
+  if (changes[captureEnabledKey]) {
+    renderCaptureToggle(changes[captureEnabledKey].newValue !== false);
+  }
   let changed = false;
   for (const [key, { newValue }] of Object.entries(changes)) {
     if (!key.startsWith(vocabKeyPrefix)) continue;
@@ -502,6 +526,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     changed = true;
   }
   if (changed) renderAll();
+});
+
+isCaptureEnabled().then(enabled => {
+  if (captureEnabled === undefined) renderCaptureToggle(enabled);
+  toggleCaptureButton.disabled = false;
+}).catch(() => {
+  toggleCaptureButton.textContent = "Capture indisponible";
 });
 
 async function loadWords() {

@@ -81,6 +81,14 @@ function openAiSettingsPage() {
   return chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?settings=1") });
 }
 
+async function updateCaptureMenu() {
+  try {
+    await chrome.contextMenus.update(vocabMenuId, { visible: await isCaptureEnabled() });
+  } catch (error) {
+    console.error("Impossible de mettre à jour le menu de capture.", error);
+  }
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: vocabMenuId,
@@ -91,6 +99,7 @@ chrome.runtime.onInstalled.addListener(() => {
     if (chrome.runtime.lastError) {
       console.error("Impossible de créer le menu contextuel.", chrome.runtime.lastError.message);
     }
+    updateCaptureMenu();
   });
   chrome.alarms.create(badgeAlarmName, { periodInMinutes: 30 });
   updateBadge();
@@ -99,6 +108,7 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(badgeAlarmName, { periodInMinutes: 30 });
   updateBadge();
+  updateCaptureMenu();
 });
 
 chrome.alarms.onAlarm.addListener(alarm => {
@@ -107,6 +117,7 @@ chrome.alarms.onAlarm.addListener(alarm => {
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local") return;
+  if (changes[captureEnabledKey]) updateCaptureMenu();
   if (Object.keys(changes).some(key => key.startsWith(vocabKeyPrefix))) {
     updateBadge();
   }
@@ -116,6 +127,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== vocabMenuId) return;
 
   try {
+    if (!await isCaptureEnabled()) return;
     await saveVocabEntry({
       word: info.selectionText,
       title: tab?.title,

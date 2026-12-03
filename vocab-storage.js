@@ -1,4 +1,11 @@
 const vocabKeyPrefix = "vocab:";
+const captureEnabledKey = "settings:captureEnabled";
+
+async function isCaptureEnabled() {
+  const settings = await chrome.storage.local.get(captureEnabledKey);
+  return settings[captureEnabledKey] !== false;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const REVIEW_INTERVALS_DAYS = [1, 3, 7, 14, 30];
 
