@@ -653,7 +653,7 @@
     setupButton.hidden = !needsApiKey;
 
     positionPopover();
-    if (!needsApiKey) previewTranslation.focus();
+    if (result) previewTranslation.focus({ preventScroll: true });
   }
 
   async function handleAnalyzeClick(event) {
@@ -805,6 +805,10 @@
   }, { passive: true });
 
   window.addEventListener("resize", () => {
+    if (isPreviewOpen) {
+      positionPopover();
+      return;
+    }
     if (!isBusy && host && host.style.display !== "none") hideUI();
   }, { passive: true });
 })();
