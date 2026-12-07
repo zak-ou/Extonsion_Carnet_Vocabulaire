@@ -2,7 +2,10 @@ importScripts("vocab-storage.js", "ai-service.js");
 
 const vocabMenuId = "save-vocab-selection";
 const badgeAlarmName = "refresh-due-badge";
+const reminderAlarmName = "vocab-reminder-tick";
+const reminderTickMinutes = 1;
 let badgeRevision = 0;
+let reminderInFlight = false;
 
 async function updateBadge() {
   const revision = ++badgeRevision;
@@ -81,6 +84,122 @@ function openAiSettingsPage() {
   return chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?settings=1") });
 }
 
+async function ensureReminderAlarm() {
+  try {
+    const existing = await chrome.alarms.get(reminderAlarmName);
+    if (!existing) {
+      chrome.alarms.create(reminderAlarmName, {
+        delayInMinutes: reminderTickMinutes,
+        periodInMinutes: reminderTickMinutes
+      });
+    }
+  } catch (error) {
+    console.error("Impossible de créer le minuteur des rappels de vocabulaire.", error);
+  }
+}
+
+async function loadAllWords() {
+  const stored = await chrome.storage.local.get(null);
+  return Object.entries(stored)
+    .filter(([key, entry]) => key.startsWith(vocabKeyPrefix) && entry && typeof entry.word === "string" && entry.word.trim())
+    .map(([, entry]) => entry);
+}
+
+function pickReminderWord(entries, recentIds) {
+  if (entries.length === 0) return null;
+  const withAnswer = entries.filter(entry =>
+    (typeof entry.translation === "string" && entry.translation.trim()) ||
+    (typeof entry.note === "string" && entry.note.trim())
+  );
+  const pool = withAnswer.length > 0 ? withAnswer : entries;
+  const recent = new Set(recentIds);
+  const fresh = pool.filter(entry => !recent.has(entry.id));
+  const candidates = fresh.length > 0 ? fresh : pool;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+async function getActivePageTab() {
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const [tab] = tabs;
+  if (!tab || typeof tab.id !== "number" || tab.id < 0) return null;
+  return tab;
+}
+
+async function deliverReminder(tabId, entry, settings) {
+  try {
+    const response = await chrome.tabs.sendMessage(tabId, {
+      type: "show-vocab-reminder",
+      reminder: {
+        word: entry.word,
+        translation: entry.translation || "",
+        note: entry.note || "",
+        sentence: entry.sentence || "",
+        language: entry.language || "Autre",
+        mode: settings.mode,
+        position: settings.position,
+        durationSec: settings.durationSec
+      }
+    });
+    return response?.ok === true;
+  } catch {
+    return false;
+  }
+}
+
+async function hideReminderOnActiveTab() {
+  try {
+    const tab = await getActivePageTab();
+    if (!tab) return;
+    await chrome.tabs.sendMessage(tab.id, { type: "hide-vocab-reminder" });
+  } catch {
+    // Aucun script de contenu dans l’onglet actif : rien à masquer.
+  }
+}
+
+async function showReminderNow({ force = false } = {}) {
+  if (reminderInFlight) return { ok: false, reason: "busy" };
+  reminderInFlight = true;
+
+  try {
+    const settings = await getReminderSettings();
+    if (!settings.enabled && !force) return { ok: false, reason: "disabled" };
+
+    const state = await getReminderState();
+    if (!force) {
+      const nextAt = state.lastShownAt + settings.intervalMinutes * 60 * 1000;
+      if (Date.now() < nextAt) return { ok: false, reason: "waiting" };
+    }
+
+    const entries = await loadAllWords();
+    if (entries.length === 0) return { ok: false, reason: "empty" };
+
+    const tab = await getActivePageTab();
+    if (!tab) return { ok: false, reason: "no-tab" };
+
+    const entry = pickReminderWord(entries, state.recentIds);
+    if (!entry) return { ok: false, reason: "empty" };
+
+    const delivered = await deliverReminder(tab.id, entry, settings);
+    if (!delivered) return { ok: false, reason: "no-page" };
+
+    const recentLimit = Math.max(1, Math.min(10, entries.length - 1));
+    const recentIds = [...state.recentIds.filter(id => id !== entry.id), entry.id].slice(-recentLimit);
+    await saveReminderState({
+      lastShownAt: Date.now(),
+      recentIds,
+      shownCount: state.shownCount + 1,
+      lastWordId: entry.id
+    });
+
+    return { ok: true, word: entry.word, translation: entry.translation || "" };
+  } catch (error) {
+    console.error("Impossible d’afficher un rappel de vocabulaire.", error);
+    return { ok: false, reason: "error" };
+  } finally {
+    reminderInFlight = false;
+  }
+}
+
 async function updateCaptureMenu() {
   try {
     await chrome.contextMenus.update(vocabMenuId, { visible: await isCaptureEnabled() });
@@ -102,22 +221,31 @@ chrome.runtime.onInstalled.addListener(() => {
     updateCaptureMenu();
   });
   chrome.alarms.create(badgeAlarmName, { periodInMinutes: 30 });
+  ensureReminderAlarm();
   updateBadge();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   chrome.alarms.create(badgeAlarmName, { periodInMinutes: 30 });
+  ensureReminderAlarm();
   updateBadge();
   updateCaptureMenu();
 });
 
 chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === badgeAlarmName) updateBadge();
+  if (alarm.name === badgeAlarmName) {
+    updateBadge();
+  } else if (alarm.name === reminderAlarmName) {
+    showReminderNow();
+  }
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local") return;
   if (changes[captureEnabledKey]) updateCaptureMenu();
+  if (changes[reminderSettingsKey] && changes[reminderSettingsKey].newValue?.enabled === false) {
+    hideReminderOnActiveTab();
+  }
   if (Object.keys(changes).some(key => key.startsWith(vocabKeyPrefix))) {
     updateBadge();
   }
@@ -168,6 +296,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "show-reminder-now") {
+    showReminderNow({ force: Boolean(message.force) })
+      .then(result => sendResponse(result))
+      .catch(() => sendResponse({ ok: false, reason: "error" }));
+    return true;
+  }
+
   if (message?.type === "save-vocab") {
     saveVocabEntry({
       word: message.word,
@@ -192,4 +327,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
+ensureReminderAlarm();
 updateBadge();

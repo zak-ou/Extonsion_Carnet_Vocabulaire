@@ -21,6 +21,17 @@ const aiKeyLink = document.querySelector("#ai-key-link");
 const aiApiKeyInput = document.querySelector("#ai-api-key");
 const aiModelInput = document.querySelector("#ai-model");
 const cancelSettingsButton = document.querySelector("#cancel-settings");
+const openRemindersButton = document.querySelector("#open-reminders");
+const reminderDialog = document.querySelector("#reminder-dialog");
+const reminderForm = document.querySelector("#reminder-form");
+const reminderEnabledInput = document.querySelector("#reminder-enabled");
+const reminderIntervalSelect = document.querySelector("#reminder-interval");
+const reminderDurationSelect = document.querySelector("#reminder-duration");
+const reminderModeSelect = document.querySelector("#reminder-mode");
+const reminderPositionSelect = document.querySelector("#reminder-position");
+const reminderFeedback = document.querySelector("#reminder-feedback");
+const reminderPreviewButton = document.querySelector("#reminder-preview");
+const cancelReminderButton = document.querySelector("#cancel-reminder");
 const feedback = document.querySelector(".feedback");
 const viewButtons = document.querySelectorAll("[data-view]");
 const reviewPanel = document.querySelector("#review-panel");
@@ -517,6 +528,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changes[captureEnabledKey]) {
     renderCaptureToggle(changes[captureEnabledKey].newValue !== false);
   }
+  if (changes[reminderSettingsKey]) {
+    renderReminderButton(normalizeReminderSettings(changes[reminderSettingsKey].newValue));
+  }
   let changed = false;
   for (const [key, { newValue }] of Object.entries(changes)) {
     if (!key.startsWith(vocabKeyPrefix)) continue;
@@ -632,6 +646,110 @@ settingsForm.addEventListener("submit", async event => {
 
 aiApiKeyInput.addEventListener("input", () => aiApiKeyInput.setCustomValidity(""));
 
+function formatReminderEvery(minutes) {
+  if (minutes >= 60) return "toutes les heures";
+  if (minutes <= 1) return "toutes les minutes";
+  return `toutes les ${minutes} minutes`;
+}
+
+function renderReminderButton(settings) {
+  openRemindersButton.textContent = settings.enabled ? "🔔" : "🔕";
+  openRemindersButton.classList.toggle("is-off", !settings.enabled);
+  openRemindersButton.title = settings.enabled
+    ? `Rappels activés : ${formatReminderEvery(settings.intervalMinutes)}`
+    : "Rappels automatiques en pause";
+}
+
+function fillReminderForm(settings) {
+  reminderEnabledInput.checked = settings.enabled;
+  reminderIntervalSelect.value = String(settings.intervalMinutes);
+  reminderDurationSelect.value = String(settings.durationSec);
+  reminderModeSelect.value = settings.mode;
+  reminderPositionSelect.value = settings.position;
+}
+
+function readReminderForm() {
+  return normalizeReminderSettings({
+    enabled: reminderEnabledInput.checked,
+    intervalMinutes: Number(reminderIntervalSelect.value),
+    durationSec: Number(reminderDurationSelect.value),
+    mode: reminderModeSelect.value,
+    position: reminderPositionSelect.value
+  });
+}
+
+function reminderFailureMessage(reason) {
+  switch (reason) {
+    case "empty":
+      return "Ajoute d’abord au moins un mot au carnet.";
+    case "no-tab":
+      return "Ouvre un onglet web, puis réessaie.";
+    case "no-page":
+      return "Cet onglet ne peut pas afficher le rappel. Actualise la page ou ouvre un site web, puis réessaie.";
+    case "busy":
+      return "Un rappel est déjà en cours.";
+    default:
+      return "Impossible d’afficher l’exemple pour le moment.";
+  }
+}
+
+async function openReminderModal() {
+  const settings = await getReminderSettings();
+  reminderFeedback.textContent = "";
+  fillReminderForm(settings);
+  reminderDialog.showModal();
+}
+
+openRemindersButton.addEventListener("click", () => {
+  openReminderModal().catch(() => {
+    feedback.textContent = "Impossible d’ouvrir les réglages des rappels.";
+  });
+});
+
+cancelReminderButton.addEventListener("click", () => {
+  reminderDialog.close("cancel");
+});
+
+reminderDialog.addEventListener("close", () => {
+  reminderFeedback.textContent = "";
+});
+
+reminderForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const settings = readReminderForm();
+  try {
+    await saveReminderSettings(settings);
+    renderReminderButton(settings);
+    reminderDialog.close("save");
+    feedback.textContent = settings.enabled
+      ? `Rappels enregistrés : un mot ${formatReminderEvery(settings.intervalMinutes)}.`
+      : "Rappels automatiques mis en pause.";
+  } catch {
+    reminderFeedback.textContent = "Impossible d’enregistrer ces réglages.";
+  }
+});
+
+reminderPreviewButton.addEventListener("click", async () => {
+  reminderPreviewButton.disabled = true;
+  reminderFeedback.textContent = "";
+  try {
+    const settings = readReminderForm();
+    await saveReminderSettings(settings);
+    renderReminderButton(settings);
+    const response = await chrome.runtime.sendMessage({ type: "show-reminder-now", force: true });
+    if (response?.ok) {
+      reminderDialog.close("preview");
+      window.close();
+    } else {
+      reminderFeedback.textContent = reminderFailureMessage(response?.reason);
+    }
+  } catch {
+    reminderFeedback.textContent = "Impossible d’afficher l’exemple.";
+  } finally {
+    reminderPreviewButton.disabled = false;
+  }
+});
+
 autoFillButton.addEventListener("click", async () => {
   const word = wordInput.value.trim();
   if (!word) {
@@ -692,3 +810,9 @@ function exportJson() {
 }
 
 loadWords();
+
+getReminderSettings().then(settings => {
+  renderReminderButton(settings);
+}).catch(() => {
+  openRemindersButton.title = "Rappels indisponibles";
+});

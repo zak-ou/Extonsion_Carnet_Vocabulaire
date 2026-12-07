@@ -750,3 +750,109 @@ dialog form {
 .key-link:hover {
   text-decoration: underline;
 }
+
+/* Rappels automatiques */
+.icon-button {
+  padding: 5px 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.icon-button.is-off {
+  opacity: 0.65;
+}
+
+#reminder-dialog {
+  width: min(368px, calc(100vw - 24px));
+}
+
+#reminder-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-input);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.switch-row input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  background: var(--surface-input);
+  box-shadow: var(--input-shadow);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.switch-row input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.switch-row input:checked {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary);
+}
+
+.switch-row input:checked::after {
+  background: #ffffff;
+  transform: translateX(12px);
+}
+
+.switch-row input:focus-visible {
+  outline-offset: 2px;
+}
+
+.switch-row input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.dialog-intro {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.dialog-feedback {
+  margin: 0;
+  color: var(--accent-link);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dialog-feedback:empty {
+  display: none;
+}
+
+#reminder-preview {
+  margin-right: auto;
+}

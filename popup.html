@@ -18,7 +18,8 @@
       </div>
       <div class="topbar-actions">
         <button id="toggle-capture" type="button" role="switch" aria-label="Capture de vocabulaire sur les pages web" aria-checked="false" disabled>Capture…</button>
-        <button id="open-settings" type="button" title="Réglages API / IA">⚙ Réglages IA</button>
+        <button id="open-reminders" class="icon-button" type="button" title="Rappels automatiques de vocabulaire" aria-label="Configurer les rappels automatiques" aria-haspopup="dialog" aria-controls="reminder-dialog">🔔</button>
+        <button id="open-settings" class="icon-button" type="button" title="Réglages IA" aria-label="Réglages IA">⚙</button>
       </div>
     </header>
 
@@ -174,6 +175,69 @@
       <div class="dialog-actions">
         <button value="cancel" type="button" id="cancel-settings">Annuler</button>
         <button value="save" type="submit" class="btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reminder-dialog" aria-labelledby="reminder-title">
+    <h2 id="reminder-title">Rappel automatique</h2>
+    <p class="dialog-intro">Un mot du carnet s’affiche tout seul sur les pages web. Sa traduction apparaît tout de suite ou après quelques secondes, selon le mode choisi. Aucun clic nécessaire, aucun appel à l’IA.</p>
+    <form id="reminder-form" method="dialog">
+      <label class="switch-row" for="reminder-enabled">
+        <input id="reminder-enabled" name="enabled" type="checkbox">
+        <span>Afficher les rappels pendant ma navigation</span>
+      </label>
+
+      <div class="form-row-equal">
+        <div class="field">
+          <label for="reminder-interval">Fréquence</label>
+          <select id="reminder-interval" name="intervalMinutes">
+            <option value="1">Toutes les minutes</option>
+            <option value="5">Toutes les 5 minutes</option>
+            <option value="10">Toutes les 10 minutes</option>
+            <option value="15">Toutes les 15 minutes</option>
+            <option value="30">Toutes les 30 minutes</option>
+            <option value="60">Toutes les heures</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="reminder-duration">Affiché pendant</label>
+          <select id="reminder-duration" name="durationSec">
+            <option value="10">10 secondes</option>
+            <option value="15">15 secondes</option>
+            <option value="20">20 secondes</option>
+            <option value="30">30 secondes</option>
+            <option value="45">45 secondes</option>
+            <option value="60">1 minute</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-row-equal">
+        <div class="field">
+          <label for="reminder-mode">Mode</label>
+          <select id="reminder-mode" name="mode">
+            <option value="reveal">Deviner puis révéler</option>
+            <option value="direct">Tout afficher</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="reminder-position">Position</label>
+          <select id="reminder-position" name="position">
+            <option value="top-right">En haut à droite</option>
+            <option value="top-left">En haut à gauche</option>
+            <option value="bottom-right">En bas à droite</option>
+            <option value="bottom-left">En bas à gauche</option>
+          </select>
+        </div>
+      </div>
+
+      <p id="reminder-feedback" class="dialog-feedback" role="status"></p>
+
+      <div class="dialog-actions">
+        <button id="reminder-preview" type="button">Voir un exemple</button>
+        <button id="cancel-reminder" type="button">Annuler</button>
+        <button type="submit" class="btn-primary">Enregistrer</button>
       </div>
     </form>
   </dialog>
