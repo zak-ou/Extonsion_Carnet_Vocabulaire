@@ -12,6 +12,7 @@ const saveButton = form.querySelector('button[type="submit"]');
 const cancelEditButton = document.querySelector("#cancel-edit");
 const openSettingsButton = document.querySelector("#open-settings");
 const toggleCaptureButton = document.querySelector("#toggle-capture");
+const popupMain = document.querySelector("main");
 let captureEnabled;
 const settingsDialog = document.querySelector("#settings-dialog");
 const settingsForm = document.querySelector("#settings-form");
@@ -507,7 +508,13 @@ form.addEventListener("submit", async event => {
 function renderCaptureToggle(enabled) {
   captureEnabled = enabled;
   toggleCaptureButton.setAttribute("aria-checked", String(enabled));
-  toggleCaptureButton.textContent = enabled ? "Capture active" : "Capture en pause";
+  toggleCaptureButton.textContent = enabled ? "Extension active" : "Extension en pause";
+  popupMain.toggleAttribute("data-extension-paused", !enabled);
+  if (!enabled) {
+    for (const dialog of [editDialog, deleteDialog, settingsDialog, reminderDialog]) {
+      if (dialog.open) dialog.close("cancel");
+    }
+  }
 }
 
 toggleCaptureButton.addEventListener("click", async () => {
@@ -517,7 +524,7 @@ toggleCaptureButton.addEventListener("click", async () => {
     await chrome.storage.local.set({ [captureEnabledKey]: enabled });
     renderCaptureToggle(await isCaptureEnabled());
   } catch {
-    feedback.textContent = "Impossible de modifier l’état de la capture.";
+    feedback.textContent = "Impossible de modifier l’état de l’extension.";
   } finally {
     toggleCaptureButton.disabled = false;
   }
@@ -542,11 +549,14 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (changed) renderAll();
 });
 
-isCaptureEnabled().then(enabled => {
+isCaptureEnabled().then(async enabled => {
   if (captureEnabled === undefined) renderCaptureToggle(enabled);
   toggleCaptureButton.disabled = false;
+  if (captureEnabled && new URLSearchParams(window.location.search).get("settings") === "1") {
+    await openSettingsModal();
+  }
 }).catch(() => {
-  toggleCaptureButton.textContent = "Capture indisponible";
+  feedback.textContent = "Impossible de charger les réglages de l’extension.";
 });
 
 async function loadWords() {
@@ -607,6 +617,7 @@ function updateProviderFields() {
 
 async function openSettingsModal() {
   const settings = await getAiSettings();
+  if (!captureEnabled) return;
   aiProviderSelect.value = settings.provider || "gemini";
   aiTargetLangSelect.value = settings.targetLang || "fr";
   aiApiKeyInput.value = settings.apiKey || "";
@@ -695,6 +706,7 @@ function reminderFailureMessage(reason) {
 
 async function openReminderModal() {
   const settings = await getReminderSettings();
+  if (!captureEnabled) return;
   reminderFeedback.textContent = "";
   fillReminderForm(settings);
   reminderDialog.showModal();
@@ -797,10 +809,6 @@ autoFillButton.addEventListener("click", async () => {
     autoFillButton.disabled = false;
   }
 });
-
-if (new URLSearchParams(window.location.search).get("settings") === "1") {
-  openSettingsModal();
-}
 
 function exportJson() {
   if (words.size === 0) return;

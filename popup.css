@@ -696,6 +696,11 @@ dialog form {
   gap: 6px;
 }
 
+main[data-extension-paused] > :is(nav, section),
+main[data-extension-paused] .topbar-actions > :not(#toggle-capture) {
+  display: none;
+}
+
 #toggle-capture {
   white-space: nowrap;
 }

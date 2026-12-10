@@ -47,7 +47,10 @@
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local" || !changes[captureEnabledKey]) return;
     captureEnabled = changes[captureEnabledKey].newValue !== false;
-    if (!captureEnabled) hideUI();
+    if (!captureEnabled) {
+      hideUI();
+      hideReminder();
+    }
   });
 
   isCaptureEnabled().then(enabled => {
@@ -1134,6 +1137,7 @@
   }
 
   function showReminder(reminder) {
+    if (!captureEnabled) return false;
     const word = typeof reminder?.word === "string" ? reminder.word.trim() : "";
     if (!word || document.visibilityState !== "visible") return false;
 

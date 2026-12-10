@@ -70,10 +70,19 @@ function saveAiSettings(settings) {
   });
 }
 
+let aiRequests = new AbortController();
+
+function cancelAiRequests() {
+  aiRequests.abort();
+  aiRequests = new AbortController();
+}
+
 async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const signal = AbortSignal.any([aiRequests.signal, AbortSignal.timeout(timeoutMs)]);
+  if (!await isCaptureEnabled()) throw new Error("L’extension est en pause.");
   const response = await fetch(url, {
     ...options,
-    signal: AbortSignal.timeout(timeoutMs)
+    signal
   });
   const text = await response.text();
   let data = null;

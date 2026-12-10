@@ -6,12 +6,20 @@ const reminderAlarmName = "vocab-reminder-tick";
 const reminderTickMinutes = 1;
 let badgeRevision = 0;
 let reminderInFlight = false;
+let alarmUpdate = Promise.resolve();
 
 async function updateBadge() {
   const revision = ++badgeRevision;
   try {
     const entries = await chrome.storage.local.get(null);
     if (revision !== badgeRevision) return;
+    if (entries[captureEnabledKey] === false) {
+      await chrome.action.setBadgeText({ text: "" });
+      if (revision === badgeRevision) {
+        await chrome.action.setTitle({ title: "Carnet de vocabulaire (en pause)" });
+      }
+      return;
+    }
 
     const now = Date.now();
     let dueCount = 0;
@@ -24,7 +32,9 @@ async function updateBadge() {
     const text = dueCount === 0 ? "" : dueCount > 99 ? "99+" : String(dueCount);
     await chrome.action.setBadgeBackgroundColor({ color: "#1f883d" });
     await chrome.action.setBadgeTextColor({ color: "#ffffff" });
+    if (revision !== badgeRevision) return;
     await chrome.action.setBadgeText({ text });
+    if (revision !== badgeRevision) return;
     await chrome.action.setTitle({
       title: dueCount > 0
         ? `Carnet de vocabulaire (${dueCount} à réviser)`
@@ -46,6 +56,7 @@ async function saveVocabEntry({
   link,
   autoAnalyze = false
 }) {
+  if (!await isCaptureEnabled()) return false;
   const cleanWord = typeof word === "string" ? word.trim() : "";
   const cleanLink = typeof link === "string" ? link.trim() : "";
   if (!cleanWord || !isWebLink(cleanLink)) return false;
@@ -76,26 +87,29 @@ async function saveVocabEntry({
     title: typeof title === "string" ? title.trim() : "",
     link: cleanLink
   });
+  if (!await isCaptureEnabled()) return false;
   await writeWord(entry);
   return true;
 }
 
-function openAiSettingsPage() {
+async function openAiSettingsPage() {
+  if (!await isCaptureEnabled()) throw new Error("L’extension est en pause.");
   return chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?settings=1") });
 }
 
-async function ensureReminderAlarm() {
-  try {
-    const existing = await chrome.alarms.get(reminderAlarmName);
-    if (!existing) {
-      chrome.alarms.create(reminderAlarmName, {
-        delayInMinutes: reminderTickMinutes,
-        periodInMinutes: reminderTickMinutes
-      });
+function syncExtensionAlarms() {
+  alarmUpdate = alarmUpdate.then(async () => {
+    if (await isCaptureEnabled()) {
+      if (!await chrome.alarms.get(badgeAlarmName)) {
+        await chrome.alarms.create(badgeAlarmName, { periodInMinutes: 30 });
+      }
+      if (!await chrome.alarms.get(reminderAlarmName)) {
+        await chrome.alarms.create(reminderAlarmName, { periodInMinutes: reminderTickMinutes });
+      }
+    } else {
+      await Promise.all([chrome.alarms.clear(badgeAlarmName), chrome.alarms.clear(reminderAlarmName)]);
     }
-  } catch (error) {
-    console.error("Impossible de créer le minuteur des rappels de vocabulaire.", error);
-  }
+  }).catch(error => console.error("Impossible de mettre à jour les minuteurs.", error));
 }
 
 async function loadAllWords() {
@@ -161,6 +175,7 @@ async function showReminderNow({ force = false } = {}) {
   reminderInFlight = true;
 
   try {
+    if (!await isCaptureEnabled()) return { ok: false, reason: "disabled" };
     const settings = await getReminderSettings();
     if (!settings.enabled && !force) return { ok: false, reason: "disabled" };
 
@@ -179,6 +194,7 @@ async function showReminderNow({ force = false } = {}) {
     const entry = pickReminderWord(entries, state.recentIds);
     if (!entry) return { ok: false, reason: "empty" };
 
+    if (!await isCaptureEnabled()) return { ok: false, reason: "disabled" };
     const delivered = await deliverReminder(tab.id, entry, settings);
     if (!delivered) return { ok: false, reason: "no-page" };
 
@@ -212,6 +228,7 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: vocabMenuId,
     title: "Traduire et ajouter avec l’IA",
+    visible: false,
     contexts: ["selection"],
     documentUrlPatterns: ["http://*/*", "https://*/*"]
   }, () => {
@@ -220,14 +237,12 @@ chrome.runtime.onInstalled.addListener(() => {
     }
     updateCaptureMenu();
   });
-  chrome.alarms.create(badgeAlarmName, { periodInMinutes: 30 });
-  ensureReminderAlarm();
+  syncExtensionAlarms();
   updateBadge();
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create(badgeAlarmName, { periodInMinutes: 30 });
-  ensureReminderAlarm();
+  syncExtensionAlarms();
   updateBadge();
   updateCaptureMenu();
 });
@@ -242,7 +257,12 @@ chrome.alarms.onAlarm.addListener(alarm => {
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== "local") return;
-  if (changes[captureEnabledKey]) updateCaptureMenu();
+  if (changes[captureEnabledKey]) {
+    if (changes[captureEnabledKey].newValue === false) cancelAiRequests();
+    updateCaptureMenu();
+    syncExtensionAlarms();
+    updateBadge();
+  }
   if (changes[reminderSettingsKey] && changes[reminderSettingsKey].newValue?.enabled === false) {
     hideReminderOnActiveTab();
   }
@@ -264,7 +284,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     });
   } catch (error) {
     if (error?.needsApiKey) {
-      openAiSettingsPage();
+      await openAiSettingsPage().catch(() => {});
     } else {
       console.error("Impossible d’analyser et enregistrer le mot sélectionné.", error);
     }
@@ -327,5 +347,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-ensureReminderAlarm();
+syncExtensionAlarms();
 updateBadge();
