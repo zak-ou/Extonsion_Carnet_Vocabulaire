@@ -30,7 +30,7 @@ Sur une page web, sélectionne un mot ou une courte expression.
 - **+ Direct (IA)** traduit et ajoute directement le mot au carnet. La bulle affiche **✓ Enregistré (IA)** quand l’ajout réussit.
 - Le menu du clic droit propose aussi **Traduire et ajouter avec l’IA**.
 
-Dans le carnet, le bouton **Capture active / Capture en pause** contrôle l’affichage de la bulle et de l’option du clic droit. Tu peux continuer à consulter et réviser tes fiches pendant la pause.
+Dans l’en-tête du carnet, le commutateur orange active l’extension. En gris, il met en pause la traduction, l’enregistrement, les rappels et le badge Chrome. Le carnet et ses réglages redeviennent accessibles dès que tu réactives l’extension. Tes fiches restent enregistrées.
 
 ## Réviser et exporter
 
@@ -42,6 +42,6 @@ Dans le carnet, le bouton **Capture active / Capture en pause** contrôle l’af
 
 Les fiches, les réglages et la clé API sont stockés localement dans le profil Chrome. Lorsque tu demandes une traduction, le fournisseur choisi reçoit le texte sélectionné et la phrase de contexte si elle a été récupérée.
 
-Pour appliquer une modification du code en conservant le carnet, clique sur **Recharger** (↻) dans `chrome://extensions`, puis actualise la page où tu sélectionnes le mot. Si la bulle ne s’affiche pas, vérifie que le carnet indique **Capture active**.
+Pour appliquer une modification du code en conservant le carnet, clique sur **Recharger** (↻) dans `chrome://extensions`, puis actualise la page où tu sélectionnes le mot. Si la bulle ne s’affiche pas, vérifie que le commutateur du carnet est orange.
 
 **Supprimer** l’extension efface ses données locales. Exporte tes fiches avant toute désinstallation. Le carnet ne propose pas encore de bouton de réimportation.
