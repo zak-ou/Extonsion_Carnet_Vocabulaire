@@ -508,7 +508,7 @@ form.addEventListener("submit", async event => {
 function renderCaptureToggle(enabled) {
   captureEnabled = enabled;
   toggleCaptureButton.setAttribute("aria-checked", String(enabled));
-  toggleCaptureButton.textContent = enabled ? "Extension active" : "Extension en pause";
+  toggleCaptureButton.title = enabled ? "Mettre l’extension en pause" : "Réactiver l’extension";
   popupMain.toggleAttribute("data-extension-paused", !enabled);
   if (!enabled) {
     for (const dialog of [editDialog, deleteDialog, settingsDialog, reminderDialog]) {
